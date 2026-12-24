@@ -998,19 +998,24 @@ impl App {
         let pin_explorer = self.config.pin_explorer;
         let icons = &self.icons;
         let names = &self.names;
-        // Pinned apps whose process is alive but that only keep hidden windows
-        // (an app closed to the notification area, like WeChat) still count as
-        // running, so their Dock icon keeps its dot. An app bouncing open is
-        // left out, so its bounce ends when a window actually shows up.
-        let silent_pinned: Vec<String> = self
+        // Apps whose process is alive but that only keep hidden windows (an
+        // app closed to the notification area, like WeChat) still count as
+        // running, so their Dock icon stays there with its dot. An app
+        // bouncing open is left out, so its bounce ends when a window actually
+        // shows up. A pinned app stays while its process lives; an open app
+        // that is not pinned only stays while its hidden main window exists.
+        let silent_apps: Vec<String> = self
             .roster
-            .pinned_apps()
+            .apps()
             .into_iter()
+            .map(|app| app.id)
             .filter(|id| {
                 tracker::is_program(id)
                     && !self.windows.iter().any(|window| &window.app_id == id)
                     && !self.bounces.get(id).is_some_and(|bounce| bounce.launching)
                     && tracker::is_running(id)
+                    && (self.roster.is_pinned(id)
+                        || !tracker::hidden_app_windows(id).is_empty())
             })
             .collect();
         let mut changed = refined
@@ -1018,7 +1023,7 @@ impl App {
                 self.windows
                     .iter()
                     .map(|window| window.app_id.as_str())
-                    .chain(silent_pinned.iter().map(String::as_str)),
+                    .chain(silent_apps.iter().map(String::as_str)),
                 |closed_id| {
                     if !pin_explorer && closed_id == explorer {
                         return false;
