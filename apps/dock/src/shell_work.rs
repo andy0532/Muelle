@@ -232,8 +232,17 @@ struct Workers {
 
 impl Workers {
     fn new() -> Result<Self> {
-        let execute = |action| {
-            if let Err(error) = start_helper(action) {
+        let execute = |action: Action| {
+            // Waking the hidden window of an app living in the notification
+            // area is a single ShellExecute, already off the UI thread: it
+            // needs no disposable helper process, and some security suites
+            // refuse to let the dock start another copy of its own program.
+            let outcome = if matches!(&action, Action::Reopen { .. }) {
+                run_in_worker_thread(action)
+            } else {
+                start_helper(action)
+            };
+            if let Err(error) = outcome {
                 eprintln!("muelle: operación del shell: {error:#}");
             }
         };
@@ -243,6 +252,22 @@ impl Workers {
             files: Queue::new(1, 4, execute)?,
         })
     }
+}
+
+/// Runs a shell action on this worker thread, on an STA of its own like the
+/// one the helper process would provide. A thread already in another
+/// apartment (the dock keeps an MTA alive) is used as it is.
+fn run_in_worker_thread(action: Action) -> Result<()> {
+    // SAFETY: Balanced below when it succeeded; a failed call needs no balance.
+    let initialized = unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
+    };
+    let outcome = action.run();
+    if initialized {
+        // SAFETY: Matches the successful initialization above.
+        unsafe { CoUninitialize() };
+    }
+    outcome
 }
 
 pub fn dispatch(action: Action) -> Result<()> {
