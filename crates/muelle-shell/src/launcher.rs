@@ -85,6 +85,16 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
     shell_execute(PCWSTR::null(), id, None)
 }
 
+/// Brings back the hidden main window of an app that keeps running in the
+/// notification area, by launching the program the way its own shortcut does
+/// (see [`crate::tracker::tray_reopen_arguments`]); falls back to [`open`].
+pub fn reopen(id: &str) -> Result<(), LaunchError> {
+    match crate::tracker::tray_reopen_arguments(id) {
+        Some(arguments) => shell_execute(PCWSTR::null(), id, Some(arguments)),
+        None => open(id),
+    }
+}
+
 /// Whether `id` is File Explorer's own program, as the dock pins it.
 fn is_file_explorer(id: &str) -> bool {
     std::env::var("WINDIR")

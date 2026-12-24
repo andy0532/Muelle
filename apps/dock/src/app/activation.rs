@@ -998,9 +998,27 @@ impl App {
         let pin_explorer = self.config.pin_explorer;
         let icons = &self.icons;
         let names = &self.names;
+        // Pinned apps whose process is alive but that only keep hidden windows
+        // (an app closed to the notification area, like WeChat) still count as
+        // running, so their Dock icon keeps its dot. An app bouncing open is
+        // left out, so its bounce ends when a window actually shows up.
+        let silent_pinned: Vec<String> = self
+            .roster
+            .pinned_apps()
+            .into_iter()
+            .filter(|id| {
+                tracker::is_program(id)
+                    && !self.windows.iter().any(|window| &window.app_id == id)
+                    && !self.bounces.get(id).is_some_and(|bounce| bounce.launching)
+                    && tracker::is_running(id)
+            })
+            .collect();
         let mut changed = refined
             | self.roster.sync_with_recent(
-                self.windows.iter().map(|window| window.app_id.as_str()),
+                self.windows
+                    .iter()
+                    .map(|window| window.app_id.as_str())
+                    .chain(silent_pinned.iter().map(String::as_str)),
                 |closed_id| {
                     if !pin_explorer && closed_id == explorer {
                         return false;

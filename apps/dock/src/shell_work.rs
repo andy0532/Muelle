@@ -62,6 +62,11 @@ pub enum Action {
     Open {
         id: String,
     },
+    /// Brings back an app that is still running with its main window hidden
+    /// in the notification area, instead of starting a second copy.
+    Reopen {
+        id: String,
+    },
     OpenAsAdmin {
         id: String,
     },
@@ -95,6 +100,7 @@ impl Action {
     fn launch_timeout_ms(&self) -> Option<u32> {
         match self {
             Self::Open { .. }
+            | Self::Reopen { .. }
             | Self::Settings { .. }
             | Self::OpenWith { .. }
             | Self::Reveal { .. }
@@ -144,6 +150,7 @@ impl Action {
             Self::Open { id } => {
                 launcher::open(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?
             }
+            Self::Reopen { id } => launcher::reopen(&id)?,
             Self::OpenAsAdmin { id } => {
                 launcher::open_as_admin(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?;
             }
