@@ -86,24 +86,50 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
 }
 
 /// Brings back the hidden main window of an app that keeps running in the
-/// notification area. Showing that window directly is what the app's own
-/// tray icon does with it, and it starts no process: some security suites
-/// refuse to let the dock start another copy of a program
-/// (`ERROR_ACCESS_DENIED` on the new process). Only when the window does not
-/// come back does it launch the program the way its own shortcut does (see
-/// [`crate::tracker::tray_reopen_arguments`]), falling back to [`open`].
+/// notification area. First launches the program the way its own shortcut
+/// does (see [`crate::tracker::tray_reopen_arguments`]): the running app
+/// answers by showing its window, which keeps its own state in order.
+///
+/// Some security suites refuse to let the dock start another copy of a
+/// program: the new process dies before its first instruction and the
+/// window stays hidden. Only then are the hidden windows shown directly, as
+/// the app's tray icon does. Falls back to [`open`] for apps without a
+/// way to ask, or when the window cannot be shown at all.
 pub fn reopen(id: &str) -> Result<(), LaunchError> {
+    let Some(arguments) = crate::tracker::tray_reopen_arguments(id) else {
+        return open(id);
+    };
+    let outcome = shell_execute(PCWSTR::null(), id, Some(arguments));
+    if outcome.is_ok() && wait_for_window(id) {
+        return Ok(());
+    }
     if bring_hidden_windows_back(id) {
         return Ok(());
     }
-    match crate::tracker::tray_reopen_arguments(id) {
-        Some(arguments) => shell_execute(PCWSTR::null(), id, Some(arguments)),
-        None => open(id),
+    outcome
+}
+
+/// How long the running app may take to show its window after being asked:
+/// it starts, hands its request over and exits in about 200 ms.
+const REOPEN_WAIT: Duration = Duration::from_millis(700);
+
+/// Whether the hidden windows of `id` are gone (the app showed one) within
+/// [`REOPEN_WAIT`].
+fn wait_for_window(id: &str) -> bool {
+    let started = Instant::now();
+    loop {
+        if crate::tracker::hidden_app_windows(id).is_empty() {
+            return true;
+        }
+        if started.elapsed() >= REOPEN_WAIT {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(25));
     }
 }
 
-/// Shows the hidden main windows of `id` and gives the first one the focus,
-/// as if its tray icon had been clicked. `true` when one of them came back.
+/// Shows the hidden main windows of `id` and gives the first one the focus.
+/// `true` when one of them came back visible.
 fn bring_hidden_windows_back(id: &str) -> bool {
     let windows = crate::tracker::hidden_app_windows(id);
     let mut shown = false;
