@@ -45,7 +45,7 @@ use windows::{
                 SW_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
                 SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW,
                 SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-                ShowWindowAsync, SwitchToThisWindow, WM_CLOSE, WM_NULL, WM_SYSCOMMAND, WS_CAPTION,
+                ShowWindow, ShowWindowAsync, SwitchToThisWindow, WM_CLOSE, WM_NULL, WM_SYSCOMMAND, WS_CAPTION,
                 WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
                 WS_EX_TRANSPARENT, WS_POPUP,
             },
@@ -86,13 +86,51 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
 }
 
 /// Brings back the hidden main window of an app that keeps running in the
-/// notification area, by launching the program the way its own shortcut does
-/// (see [`crate::tracker::tray_reopen_arguments`]); falls back to [`open`].
+/// notification area. Showing that window directly is what the app's own
+/// tray icon does with it, and it starts no process: some security suites
+/// refuse to let the dock start another copy of a program
+/// (`ERROR_ACCESS_DENIED` on the new process). Only when the window does not
+/// come back does it launch the program the way its own shortcut does (see
+/// [`crate::tracker::tray_reopen_arguments`]), falling back to [`open`].
 pub fn reopen(id: &str) -> Result<(), LaunchError> {
+    if bring_hidden_windows_back(id) {
+        return Ok(());
+    }
     match crate::tracker::tray_reopen_arguments(id) {
         Some(arguments) => shell_execute(PCWSTR::null(), id, Some(arguments)),
         None => open(id),
     }
+}
+
+/// Shows the hidden main windows of `id` and gives the first one the focus,
+/// as if its tray icon had been clicked. `true` when one of them came back.
+fn bring_hidden_windows_back(id: &str) -> bool {
+    let windows = crate::tracker::hidden_app_windows(id);
+    let mut shown = false;
+    for &raw in &windows {
+        let window = HWND(raw as *mut _);
+        // SAFETY: Calls on a window handle from a fresh snapshot. A window
+        // that is gone refuses them without effect.
+        unsafe {
+            // SW_SHOWNORMAL only changes the window's final state: hidden
+            // windows that are not minimized simply come back visible.
+            let _ = ShowWindow(window, SW_SHOWNORMAL);
+            shown |= IsWindowVisible(window).as_bool();
+        }
+    }
+    if let Some(&raw) = windows.first() {
+        let front = HWND(raw as *mut _);
+        allow_foreground();
+        // SAFETY: Same snapshot; Windows may refuse the focus request, in
+        // which case the window is still back on screen.
+        unsafe {
+            let _ = SetForegroundWindow(front);
+            if GetForegroundWindow() != front {
+                SwitchToThisWindow(front, true);
+            }
+        }
+    }
+    shown
 }
 
 /// Whether `id` is File Explorer's own program, as the dock pins it.
