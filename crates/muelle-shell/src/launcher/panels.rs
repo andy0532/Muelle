@@ -24,6 +24,8 @@ use windows::Win32::{
 };
 use windows::core::{BOOL, w};
 
+mod region;
+
 /// Captured from the actual bar, in signed physical desktop coordinates.
 #[derive(Clone, Copy)]
 pub struct Origin {
@@ -104,15 +106,19 @@ struct Opening {
     target: Option<isize>,
     /// The panel as Windows opened it, once Muelle takes it elsewhere.
     fit: Option<Fit>,
+    /// The region Muelle gave it, to tell it from the next one of Windows.
+    cut: Option<RECT>,
 }
 
 /// A panel's own size, kept while it is on a display of another scale.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Fit {
     /// At 100%, in pixels.
     natural: (i32, i32),
     /// The size last asked for: Windows applies it a little later.
     asked: (i32, i32),
+    /// From the scale Windows opened it at to the display's.
+    ratio: f32,
 }
 
 impl Opening {
@@ -458,8 +464,10 @@ pub(super) fn start_hidden(window: HWND) {
     }
 }
 
-/// A window was hidden: Search goes home if it was away.
+/// A window was hidden: Search and the notification center go home if they
+/// were away.
 pub(super) fn search_hidden(window: HWND) {
+    region::hidden(window);
     if SEARCH.away.load(Ordering::Acquire) == window.0 as isize {
         restore(&SEARCH);
     }
@@ -471,6 +479,7 @@ pub(super) fn search_hidden(window: HWND) {
 pub(super) fn restore_start() {
     restore(&START);
     restore(&SEARCH);
+    region::restore();
 }
 
 /// Puts `host`'s window home, unless it is there.
@@ -533,6 +542,7 @@ fn arm_request(request: Request) {
             existing,
             target: None,
             fit: None,
+            cut: None,
         });
         ACTIVE.store(true, Ordering::Release);
     }
@@ -554,13 +564,18 @@ pub fn follow_panel(window: HWND) {
         let Some(opening) = pending.as_mut() else {
             return;
         };
-        if Instant::now() >= opening.until {
+        // One given another size is followed while it stays in front: Windows
+        // cuts it again as its content changes.
+        let resized = opening.fit.is_some()
+            && opening.target == Some(unsafe { GetForegroundWindow() }.0 as isize);
+        if Instant::now() >= opening.until && !resized {
             *pending = None;
             ACTIVE.store(false, Ordering::Release);
             return;
         }
         let id = window.0 as isize;
-        let claimed = opening.accepts(id, Instant::now())
+        let claimed = (opening.accepts(id, Instant::now())
+            || (resized && opening.target == Some(id)))
             && panel_class(window)
             && match opening.request {
                 Request::Panel(_) => {
@@ -587,8 +602,8 @@ pub fn follow_panel(window: HWND) {
 }
 
 /// Moves the panel, and gives it the size it needs on a display of another
-/// scale: Windows draws its content at the new scale but leaves the window as
-/// it was, which cut the panel off on a 150% display (#308).
+/// scale: Windows draws its content at the new scale but leaves the window,
+/// and the region that cuts it, as they were (#308).
 fn place(window: HWND, origin: Origin) -> windows::core::Result<()> {
     let _dpi = PhysicalCoordinates::new();
     let Some(monitor) = crate::system::monitor_at(windows::Win32::Foundation::POINT {
@@ -614,23 +629,35 @@ fn place(window: HWND, origin: Origin) -> windows::core::Result<()> {
     .map_or(monitor.scale, |current| current.scale);
     let margin = (6.0 * monitor.scale).round() as i32;
     let size = (rect.right - rect.left, rect.bottom - rect.top);
-    let wanted = {
+    if size.0 <= 1 || size.1 <= 1 {
+        return Ok(()); // Not laid out yet.
+    }
+    let room = (
+        area.right - area.left - 2 * margin,
+        area.bottom - area.top - 2 * margin,
+    );
+    let core_window = crate::tracker::class_name(window) == "Windows.UI.Core.CoreWindow";
+    // The content of the notification center does not shrink with its window:
+    // it goes to a display of a lower scale as it is, or stays where it is.
+    let keeps_size = core_window && monitor.scale < current;
+    if keeps_size && (size.0 > area.right - area.left || size.1 > area.bottom - area.top) {
+        return Ok(());
+    }
+    let (wanted, ratio, cut) = {
         let Ok(mut pending) = OPENING.lock() else {
             return Ok(());
         };
         let Some(opening) = pending.as_mut() else {
             return Ok(());
         };
-        opening.fit = fit(
-            opening.fit,
-            size,
-            (current, monitor.scale),
-            (
-                area.right - area.left - 2 * margin,
-                area.bottom - area.top - 2 * margin,
-            ),
-        );
-        opening.fit.map_or(size, |fit| fit.asked)
+        if !keeps_size {
+            opening.fit = fit(opening.fit, size, (current, monitor.scale), room);
+        }
+        (
+            opening.fit.map_or(size, |fit| fit.asked),
+            opening.fit.map(|fit| fit.ratio),
+            opening.cut,
+        )
     }; // Released before SetWindowPos, which can send window messages.
     let at = position(area, wanted, (origin.x, origin.y), margin);
     if (rect.left, rect.top) != at || size != wanted {
@@ -638,8 +665,17 @@ fn place(window: HWND, origin: Origin) -> windows::core::Result<()> {
         if size == wanted {
             flags |= SWP_NOSIZE;
         }
+        if core_window {
+            region::leaving_home(window, rect);
+        }
         // Never activate, reparent or change the panel's z-order/style.
         unsafe { SetWindowPos(window, None, at.0, at.1, wanted.0, wanted.1, flags) }?;
+    } else if let Some(ratio) = ratio
+        && let Some(cut) = region::fit(window, size, ratio, cut)
+        && let Ok(mut pending) = OPENING.lock()
+        && let Some(opening) = pending.as_mut()
+    {
+        opening.cut = Some(cut);
     }
     Ok(())
 }
@@ -658,16 +694,17 @@ fn fit(
     room: (i32, i32),
 ) -> Option<Fit> {
     let same_scale = from <= 0.0 || (from - to).abs() < 0.01;
-    let natural = match known {
-        Some(known) if same_scale || size == known.asked => known.natural,
+    let (natural, ratio) = match known {
+        Some(known) if same_scale || size == known.asked => (known.natural, known.ratio),
         None if same_scale => return None,
         // Still where Windows opened it, perhaps not yet at its full size.
-        _ => size_on(size, from, 1.0),
+        _ => (size_on(size, from, 1.0), to / from),
     };
     let there = size_on(natural, 1.0, to);
     Some(Fit {
         natural,
         asked: (there.0.min(room.0), there.1.min(room.1)),
+        ratio,
     })
 }
 
@@ -833,6 +870,7 @@ mod tests {
             existing: vec![10],
             target: None,
             fit: None,
+            cut: None,
         };
         assert!(
             !opening.accepts(10, now),

@@ -21,6 +21,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 - With animations off, the mascot puts its laptop away as soon as a focus
   session ends, and takes it out as soon as one starts (#356).
 - Launchpad no longer recommends the same new app twice (#357).
+- Quick Settings and the notification center are no longer cut off when opened
+  from the menu bar of a display with a different scale from the main one. The
+  notification center also goes back to the main display when it closes, where
+  Win+N opens it (#308).
 
 ### Español
 
@@ -36,6 +40,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Con las animaciones desactivadas, la mascota guarda su portátil en cuanto
   termina una sesión de concentración, y lo saca en cuanto empieza (#356).
 - Launchpad ya no recomienda dos veces la misma app nueva (#357).
+- La configuración rápida y el centro de notificaciones ya no salen cortados al
+  abrirlos desde la barra superior de una pantalla con otra escala que la
+  principal. Además, el centro de notificaciones vuelve a la pantalla principal
+  al cerrarse, que es donde lo abre Win+N (#308).
 
 ## [0.1.52]
 
