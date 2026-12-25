@@ -37,6 +37,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   the menu bar does: each shows while it is on in the Windows taskbar settings.
 - Settings → Dock can turn off the Christmas theme: the Santa hat and the snow
   go, and the frost and the cold mist on the glass stay.
+- Launchpad has the sections of Windows' Start menu: the apps you installed
+  lately come first in Recommended, files say how long ago you opened them,
+  and All shows the same categories as Start, with Windows' own tools apart.
+  If you chose Start's grid or list view, the apps still go one by one.
+- A click on Launchpad's search field opens the search bar, without having to
+  type first. Its power menu now has icons and opens above the button, as in
+  Windows; signing out is in your user menu.
 
 ### Español
 
@@ -68,6 +75,14 @@ copia la sección de la versión que se publica a la release de GitHub.
   en los ajustes de la barra de tareas de Windows.
 - En Ajustes → Dock puedes apagar el tema de Navidad: se van el gorro y la
   nieve, y se quedan la escarcha y la niebla fría del cristal.
+- Launchpad tiene las secciones del menú Inicio de Windows: las aplicaciones
+  recién instaladas salen primero en Recomendaciones, los archivos dicen hace
+  cuánto los abriste y Todo muestra las mismas categorías que Inicio, con las
+  herramientas de Windows aparte. Si en Inicio elegiste la vista de cuadrícula
+  o de lista, las aplicaciones siguen saliendo una a una.
+- Un clic en el buscador de Launchpad abre la barra de búsqueda, sin tener que
+  escribir antes. El menú de apagado ahora tiene iconos y se abre encima del
+  botón, como en Windows; cerrar sesión está en el menú de tu usuario.
 
 ## [0.1.51]
 

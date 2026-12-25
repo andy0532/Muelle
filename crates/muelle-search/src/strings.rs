@@ -96,12 +96,19 @@ pub struct Strings {
     /// When a file was changed.
     pub today: &'static str,
     pub yesterday: &'static str,
+    /// `{n}` is a number.
+    pub minutes_ago: &'static str,
+    pub hours_ago: &'static str,
 
     /// The full-screen launcher.
     pub search_apps: &'static str,
     pub pinned: &'static str,
     pub recommended: &'static str,
     pub all_apps: &'static str,
+    /// Under a new app, among the recommendations.
+    pub recently_added: &'static str,
+    /// In the order of `categories::Category`.
+    pub categories: [&'static str; 10],
     pub lock: &'static str,
     pub sleep: &'static str,
     pub sign_out: &'static str,

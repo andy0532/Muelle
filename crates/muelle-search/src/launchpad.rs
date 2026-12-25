@@ -3,6 +3,7 @@
 //! user and the power button) in the shape of macOS's Launchpad.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use crate::search::{Entry, Kind};
 use crate::uninstall::Removal;
@@ -24,6 +25,13 @@ const SEARCH_WIDTH: f32 = 360.0;
 const SEARCH_HEIGHT: f32 = 40.0;
 const CONTENT_TOP: f32 = 116.0;
 const HEADER: f32 = 30.0;
+/// A category, with its name below: Start's four icons to a card.
+pub const CARD: f32 = 128.0;
+const CARD_HEIGHT: f32 = 156.0;
+pub const CARD_PADDING: f32 = 14.0;
+pub const PREVIEW: f32 = 44.0;
+/// The apps a card opens directly when it holds more than fit.
+pub const PREVIEWS: usize = 3;
 const RECOMMENDED_HEIGHT: f32 = 52.0;
 const RECOMMENDED_COLUMNS: usize = 3;
 /// Left free at the bottom for the page dots and the dock.
@@ -32,6 +40,9 @@ const FOOTER: f32 = 44.0;
 /// The most the user's name takes, its picture included.
 const USER_WIDTH: f32 = 320.0;
 const POPUP_WIDTH: f32 = 300.0;
+/// The menus of the footer, whose texts are short.
+pub const POWER_WIDTH: f32 = 200.0;
+pub const USER_MENU_WIDTH: f32 = 260.0;
 const POPUP_ROW: f32 = 36.0;
 pub const POPUP_PADDING: f32 = 6.0;
 
@@ -41,6 +52,14 @@ pub enum Slot {
     Pinned(usize),
     Recommended(usize),
     App(usize),
+    /// One of the apps in a category's card: the card's place, then its own.
+    Preview(usize, usize),
+    /// The rest of a card's apps, which opens the category.
+    More(usize),
+    /// Anywhere else on a card.
+    Card(usize),
+    /// Out of a category.
+    Back,
     Page(usize),
     User,
     Power,
@@ -93,8 +112,16 @@ impl Screen {
     /// Where the arrow keys go from `from`: the nearest thing that can be
     /// opened in the direction `(dx, dy)`.
     pub fn neighbour(&self, from: Option<Slot>, dx: i32, dy: i32) -> Option<Slot> {
-        let openable =
-            |slot: &Slot| matches!(slot, Slot::Pinned(_) | Slot::Recommended(_) | Slot::App(_));
+        let openable = |slot: &Slot| {
+            matches!(
+                slot,
+                Slot::Pinned(_)
+                    | Slot::Recommended(_)
+                    | Slot::App(_)
+                    | Slot::Preview(..)
+                    | Slot::More(_)
+            )
+        };
         let Some(area) = from.and_then(|slot| self.area(slot)) else {
             return self.cells.iter().map(|&(s, _)| s).find(openable);
         };
@@ -117,13 +144,22 @@ impl Screen {
     }
 }
 
+/// What goes under "All apps".
+#[derive(Clone, Copy)]
+pub enum Apps<'a> {
+    /// This many, one by one.
+    List(usize),
+    /// A card for each category, which holds this many.
+    Cards(&'a [usize]),
+}
+
 /// Lays out page `page` on a screen `width` by `height`.
 pub fn screen(
     width: f32,
     height: f32,
     pinned: usize,
     recommended: usize,
-    apps: usize,
+    apps: Apps,
     page: usize,
 ) -> Screen {
     let columns = (((width - 2.0 * SIDE) / CELL_WIDTH) as usize).clamp(1, MAX_COLUMNS);
@@ -135,12 +171,16 @@ pub fn screen(
         width,
         height,
     };
-    let cell = |index: usize, top: f32| {
+    let (count, row) = match apps {
+        Apps::List(count) => (count, CELL_HEIGHT),
+        Apps::Cards(sizes) => (sizes.len(), CARD_HEIGHT),
+    };
+    let cell = |index: usize, top: f32, height: f32| {
         area(
             left + (index % columns) as f32 * CELL_WIDTH,
-            top + (index / columns) as f32 * CELL_HEIGHT,
+            top + (index / columns) as f32 * height,
             CELL_WIDTH,
-            CELL_HEIGHT,
+            height,
         )
     };
     let bottom = height - BOTTOM;
@@ -170,11 +210,11 @@ pub fn screen(
         y += HEADER + recommended.div_ceil(RECOMMENDED_COLUMNS) as f32 * RECOMMENDED_HEIGHT;
     }
     let first_top = y + HEADER;
-    let fitting = |top: f32| (((bottom - top) / CELL_HEIGHT).max(0.0) as usize) * columns;
+    let fitting = |top: f32| (((bottom - top) / row).max(0.0) as usize) * columns;
     // On a small screen the first page may hold no more than its sections.
     let first = fitting(first_top);
     let later = fitting(CONTENT_TOP + HEADER).max(columns);
-    screen.pages = 1 + apps.saturating_sub(first).div_ceil(later);
+    screen.pages = 1 + count.saturating_sub(first).div_ceil(later);
     let page = page.min(screen.pages - 1);
 
     let heading = |top| area(left + 16.0, top, grid - 32.0, HEADER);
@@ -185,7 +225,7 @@ pub fn screen(
             y += HEADER;
             screen
                 .cells
-                .extend((0..pinned).map(|i| (Slot::Pinned(i), cell(i, y))));
+                .extend((0..pinned).map(|i| (Slot::Pinned(i), cell(i, y, CELL_HEIGHT))));
             y += pinned_height;
         }
         if recommended > 0 {
@@ -204,18 +244,22 @@ pub fn screen(
             y += recommended.div_ceil(RECOMMENDED_COLUMNS) as f32 * RECOMMENDED_HEIGHT;
         }
     }
-    let (start, count) = match page {
+    let (start, room) = match page {
         0 => (0, first),
         _ => (first + (page - 1) * later, later),
     };
-    let shown = apps.saturating_sub(start).min(count);
+    let shown = count.saturating_sub(start).min(room);
     if shown > 0 || page > 0 {
         screen.headings.push((Heading::AllApps, heading(y)));
     }
     y += HEADER;
-    screen
-        .cells
-        .extend((0..shown).map(|i| (Slot::App(start + i), cell(i, y))));
+    for i in 0..shown {
+        let place = cell(i, y, row);
+        match apps {
+            Apps::List(_) => screen.cells.push((Slot::App(start + i), place)),
+            Apps::Cards(sizes) => card(&mut screen, start + i, sizes[start + i], place),
+        }
+    }
 
     let dot = 22.0;
     let dots = if screen.pages > 1 { screen.pages } else { 0 };
@@ -238,6 +282,32 @@ pub fn screen(
     screen
 }
 
+/// The parts of a category's card, those in front first.
+fn card(screen: &mut Screen, index: usize, apps: usize, place: Area) {
+    let left = place.left + (place.width - CARD) / 2.0;
+    let step = PREVIEW + CARD - 2.0 * (CARD_PADDING + PREVIEW);
+    let part = |i: usize| Area {
+        left: left + CARD_PADDING + (i % 2) as f32 * step,
+        top: place.top + CARD_PADDING + (i / 2) as f32 * step,
+        width: PREVIEW,
+        height: PREVIEW,
+    };
+    let more = apps > PREVIEWS + 1;
+    let shown = if more { PREVIEWS } else { apps };
+    screen
+        .cells
+        .extend((0..shown).map(|i| (Slot::Preview(index, i), part(i))));
+    if more {
+        screen.cells.push((Slot::More(index), part(PREVIEWS)));
+    }
+    let whole = Area {
+        left,
+        width: CARD,
+        ..place
+    };
+    screen.cells.push((Slot::Card(index), whole));
+}
+
 /// A small menu: the power choices, or what can be done with an item.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Popup {
@@ -245,6 +315,7 @@ pub struct Popup {
     /// Where it was asked for; the menu opens above or below, inside the
     /// screen.
     pub at: (f32, f32),
+    pub width: f32,
     pub hovered: Option<usize>,
 }
 
@@ -296,15 +367,46 @@ impl Choice {
     }
 }
 
+fn popup_height(items: usize) -> f32 {
+    items as f32 * POPUP_ROW + 2.0 * POPUP_PADDING
+}
+
 impl Popup {
+    /// The options of an item, where they were asked for.
+    pub fn new(items: Vec<Choice>, at: (f32, f32)) -> Self {
+        Self {
+            items,
+            at,
+            width: POPUP_WIDTH,
+            hovered: None,
+        }
+    }
+
+    /// A menu that stands on `button`, level with the side of the screen the
+    /// button is at.
+    pub fn above(items: Vec<Choice>, button: Area, width: f32, on_right: bool) -> Self {
+        let left = if on_right {
+            button.left + button.width - width
+        } else {
+            button.left
+        };
+        let top = button.top - 8.0 - popup_height(items.len());
+        Self {
+            items,
+            at: (left, top),
+            width,
+            hovered: None,
+        }
+    }
+
     pub fn area(&self, width: f32, height: f32) -> Area {
-        let tall = self.items.len() as f32 * POPUP_ROW + 2.0 * POPUP_PADDING;
+        let tall = popup_height(self.items.len());
         let (x, y) = self.at;
         let top = if y + tall > height - 8.0 { y - tall } else { y };
         Area {
-            left: x.min(width - POPUP_WIDTH - 24.0).max(8.0),
+            left: x.min(width - self.width - 24.0).max(8.0),
             top: top.max(8.0),
-            width: POPUP_WIDTH,
+            width: self.width,
             height: tall,
         }
     }
@@ -455,8 +557,50 @@ pub fn recent_files(limit: usize) -> Vec<Entry> {
         // to pages and to their own links here.
         .filter(|(_, _, path)| crate::shell::file_behind(path).is_some())
         .take(limit)
-        .map(|(_, name, path)| Entry::new(Kind::File, name, path))
+        .map(|(opened, name, path)| Entry::new(Kind::File, name, path).with_modified(Some(opened)))
         .collect()
+}
+
+/// Muelle's own entry in the Start menu, which is no news to its user.
+pub const OURSELVES: &str = "shell:AppsFolder\\app.muelle.settings";
+/// How long a new app is recommended for.
+const NEW_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// The names of the programs added to the Start menu lately, newest first.
+pub fn added_lately() -> Vec<String> {
+    let mut folders: Vec<PathBuf> = ["ProgramData", "APPDATA"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(|root| Path::new(&root).join(r"Microsoft\Windows\Start Menu\Programs"))
+        .collect();
+    let now = SystemTime::now();
+    let mut found = Vec::new();
+    while let Some(folder) = folders.pop() {
+        let Ok(items) = std::fs::read_dir(folder) else {
+            continue;
+        };
+        for item in items.flatten() {
+            let (path, Ok(about)) = (item.path(), item.metadata()) else {
+                continue;
+            };
+            if about.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let link = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
+            let (Some(name), Ok(created)) = (path.file_stem(), about.created()) else {
+                continue;
+            };
+            // A clock set back leaves dates to come, which are not old.
+            if link && now.duration_since(created).unwrap_or_default() < NEW_FOR {
+                found.push((created, name.to_string_lossy().into_owned()));
+            }
+        }
+    }
+    found.sort_by_key(|(created, _)| std::cmp::Reverse(*created));
+    found.into_iter().map(|(_, name)| name).collect()
 }
 
 #[cfg(test)]
@@ -472,7 +616,7 @@ mod tests {
                 && b.top < a.top + a.height
         };
         for (width, height) in [(1920.0, 1080.0), (1280.0, 720.0), (800.0, 600.0)] {
-            let laid = screen(width, height, 12, 6, 137, 0);
+            let laid = screen(width, height, 12, 6, Apps::List(137), 0);
             let pins: Vec<&Area> = laid
                 .cells
                 .iter()
@@ -512,10 +656,10 @@ mod tests {
     #[test]
     fn every_app_gets_a_place_on_exactly_one_page() {
         for (width, height) in [(1920.0, 1080.0), (1280.0, 720.0), (800.0, 600.0)] {
-            let pages = screen(width, height, 8, 6, 137, 0).pages;
+            let pages = screen(width, height, 8, 6, Apps::List(137), 0).pages;
             let mut seen = Vec::new();
             for page in 0..pages {
-                let laid = screen(width, height, 8, 6, 137, page);
+                let laid = screen(width, height, 8, 6, Apps::List(137), page);
                 for (slot, area) in laid.cells {
                     assert!(area.left >= 0.0 && area.left + area.width <= width);
                     if let Slot::App(i) = slot {
@@ -528,8 +672,63 @@ mod tests {
     }
 
     #[test]
+    fn every_category_gets_one_card_and_opens_from_it() {
+        let sizes = [12, 7, 4, 3, 40, 5, 9, 3, 60, 30];
+        for (width, height) in [(1920.0, 1080.0), (1536.0, 863.0), (800.0, 600.0)] {
+            let pages = screen(width, height, 11, 6, Apps::Cards(&sizes), 0).pages;
+            let mut seen = Vec::new();
+            for page in 0..pages {
+                let laid = screen(width, height, 11, 6, Apps::Cards(&sizes), page);
+                for &(slot, area) in &laid.cells {
+                    let middle = (area.left + area.width / 2.0, area.top + area.height / 2.0);
+                    match slot {
+                        Slot::Card(i) => {
+                            seen.push(i);
+                            assert!(area.top + area.height <= height - BOTTOM + 1.0 || page > 0);
+                            assert_eq!(laid.at(area.left + 2.0, area.top + 2.0), Some(slot));
+                        }
+                        // The icons are in front of their card.
+                        Slot::Preview(..) | Slot::More(_) => {
+                            assert_eq!(laid.at(middle.0, middle.1), Some(slot));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            assert_eq!(
+                seen,
+                (0..sizes.len()).collect::<Vec<_>>(),
+                "{width}x{height}"
+            );
+        }
+        let laid = screen(1920.0, 1080.0, 8, 0, Apps::Cards(&sizes), 0);
+        // Four apps fit in a card; with more, the last place opens the rest.
+        assert!(laid.area(Slot::Preview(2, 3)).is_some() && laid.area(Slot::More(2)).is_none());
+        assert!(laid.area(Slot::Preview(0, 3)).is_none() && laid.area(Slot::More(0)).is_some());
+    }
+
+    #[test]
+    fn the_power_menu_stands_on_its_button() {
+        for (width, height) in [(1920.0, 1080.0), (800.0, 600.0)] {
+            let laid = screen(width, height, 8, 6, Apps::List(40), 0);
+            let Some(button) = laid.area(Slot::Power) else {
+                panic!("no power button");
+            };
+            let items = vec![
+                Choice::Lock,
+                Choice::Sleep,
+                Choice::ShutDown,
+                Choice::Restart,
+            ];
+            let menu = Popup::above(items, button, POWER_WIDTH, true).area(width, height);
+            assert!(menu.top >= 0.0 && menu.top + menu.height < button.top);
+            assert_eq!(menu.left + menu.width, button.left + button.width);
+        }
+    }
+
+    #[test]
     fn arrows_move_between_neighbours() {
-        let laid = screen(1920.0, 1080.0, 8, 6, 40, 0);
+        let laid = screen(1920.0, 1080.0, 8, 6, Apps::List(40), 0);
         let first = laid.neighbour(None, 1, 0);
         assert_eq!(first, Some(Slot::Pinned(0)));
         assert_eq!(laid.neighbour(first, 1, 0), Some(Slot::Pinned(1)));

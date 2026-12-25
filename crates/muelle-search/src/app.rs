@@ -50,6 +50,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Error, Result, w};
 
+use crate::categories::{self, Categories};
 use crate::contents;
 use crate::dictionary::{self, Definition, Dictionary};
 use crate::history::History;
@@ -113,6 +114,8 @@ const RAISE_TIMES: u32 = 12;
 
 enum IndexUpdate {
     Apps(Vec<Entry>),
+    /// Which category Start has each app in, where Windows says so.
+    Categories(Option<Categories>),
     /// Always the last message of a rebuild, with the request's number.
     Files(u64, Vec<Entry>),
 }
@@ -141,7 +144,8 @@ fn spawn_indexer(window: HWND) -> (Sender<(u64, index::Options)>, Receiver<Index
             }
             // On failure, keep whatever list of apps we already have.
             if let Ok(apps) = index::apps() {
-                publish(IndexUpdate::Apps(apps));
+                publish(IndexUpdate::Apps(apps.clone()));
+                publish(IndexUpdate::Categories(categories::read(&apps)));
             }
             let files = index::files(&request.1);
             if !publish(IndexUpdate::Files(request.0, files)) {
@@ -213,6 +217,8 @@ struct App {
     pins: Pins,
     /// What Start showed when last read, and the way to read it again.
     start: launch::StartView,
+    /// `None` where Windows does not sort its apps.
+    categories: Option<Categories>,
     start_requests: Sender<()>,
     start_views: Receiver<launch::StartView>,
     /// The dock's pinned apps, suggested to the launcher.
@@ -419,6 +425,7 @@ fn install(window: HWND, config: Config, config_path: PathBuf, dock: u32) -> Res
         turned: None,
         pins: Pins::load(history_path.with_file_name("launchpad-pins.txt")),
         start: launch::StartView::default(),
+        categories: None,
         start_requests,
         start_views,
         dock_pins,
@@ -702,6 +709,7 @@ impl App {
                     apps.extend(index::settings(self.strings));
                     self.apps = apps;
                 }
+                IndexUpdate::Categories(categories) => self.categories = categories,
                 IndexUpdate::Files(id, files) if id == self.index_id => {
                     self.files = files;
                     self.narrowing.clear();
@@ -1227,6 +1235,9 @@ impl App {
             VK_ESCAPE if self.field.is_empty() => Action::Hide,
             VK_ESCAPE => {
                 self.field.clear();
+                if let Some(launch) = &mut self.launch {
+                    launch.searching = false;
+                }
                 self.edited()
             }
             VK_RETURN => self.activate(control, key_down(VK_SHIFT)),
