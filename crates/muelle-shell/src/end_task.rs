@@ -672,7 +672,10 @@ mod tests {
         assert!(!shared_host(r"C:\Apps\chat.exe"));
         assert!(PreparedEndTask::capture("closed", &[], &[]).is_none());
         assert!(PreparedEndTask::capture_processes("closed", &[]).is_none());
-        assert!(PreparedEndTask::capture_processes(r"c:\no such folder\muelle-no-such-app.exe", &[]).is_none());
+        assert!(
+            PreparedEndTask::capture_processes(r"c:\no such folder\muelle-no-such-app.exe", &[])
+                .is_none()
+        );
         assert!(PreparedEndTask::capture_processes("shell:AppsFolder\\App_1!App", &[]).is_none());
         assert!(PreparedEndTask::capture_processes("browser:profile:Default", &[]).is_none());
     }
