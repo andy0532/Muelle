@@ -727,13 +727,17 @@ impl App {
             bar_fullscreen || tracker::display_is_fullscreen(monitor.screen);
         self.sync_desktop_corner_state(monitor, !bar_display_fullscreen);
         let mut mirror_fullscreen = self.update_dock_mirrors_fullscreen()?;
-        let fullscreen = self.dock_monitor().map_or(bar_fullscreen, |dock| {
-            if dock.screen == monitor.screen {
-                bar_fullscreen
-            } else {
-                tracker::foreground_is_fullscreen(dock.screen)
-            }
-        });
+        // Only a dock that hides automatically steps out of a full-screen
+        // app's way. An always-visible dock overlays it instead, like any
+        // other window: it stays where it is and stays on top.
+        let fullscreen = self.config.hides_automatically()
+            && self.dock_monitor().map_or(bar_fullscreen, |dock| {
+                if dock.screen == monitor.screen {
+                    bar_fullscreen
+                } else {
+                    tracker::foreground_is_fullscreen(dock.screen)
+                }
+            });
         if let Some(bar) = &mut self.menubar {
             // A lone bar has no other display's bar to tell it from.
             let followed = self
