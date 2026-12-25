@@ -5,7 +5,7 @@ use std::{sync::atomic::Ordering, thread};
 use anyhow::Result;
 use muelle_config::{DockPosition, FolderSort, FolderView};
 use muelle_core::{layout::Rect, magnify::magnify};
-use muelle_shell::{end_task::PreparedEndTask, folder, jumplist, launcher, pins, tracker};
+use muelle_shell::{end_task::PreparedEndTask, folder, jumplist, launcher, tracker};
 use windows::Win32::Foundation::{HWND, POINT};
 
 use crate::{
@@ -951,23 +951,8 @@ impl App {
                 Some(Outside::Open(id))
             }
             CMD_TOGGLE_PIN => {
-                // Unpinning here also unpins on the Windows taskbar, as there is
-                // only one taskbar for the user. Pinning cannot go the other way.
-                let on_taskbar = self
-                    .config
-                    .taskbar_pins
-                    .as_ref()
-                    .is_some_and(|pins| pins.contains(&id));
-                let unpinning = self.roster.is_pinned(&id);
-                if unpinning {
-                    self.roster.unpin(&id);
-                    pins::forget_shortcut(&id);
-                } else {
-                    self.roster.pin(&id);
-                }
-                save_settings(&self.roster, &self.config);
-                self.refresh()?;
-                (unpinning && on_taskbar).then_some(Outside::UnpinFromTaskbar(id))
+                let pinned = self.roster.is_pinned(&id);
+                self.set_pinned(id, !pinned)?
             }
             CMD_RUN_AS_ADMIN => Some(Outside::OpenAsAdmin(id)),
             CMD_REVEAL => Some(Outside::Reveal(id)),

@@ -394,7 +394,7 @@ fn install(window: HWND, config: Config, config_path: PathBuf, dock: u32) -> Res
     let strings = strings::for_language(config.language);
     let appearance = config.appearance;
     let tiles = chosen_tiles(&config);
-    let dock_pins = config.pinned;
+    let dock_pins = dock_pins(&config);
     let config = config.search;
     let look = look(&config, appearance, tiles);
     let history_path = config_path.with_file_name("search-history.tsv");
@@ -547,6 +547,12 @@ fn look(config: &SearchConfig, appearance: Appearance, tiles: Option<tiles::Styl
 
 /// What the dock's icons are on, which the launcher's follow. `None` keeps
 /// each app's own icon.
+/// The apps pinned to the dock, those in its groups too.
+fn dock_pins(config: &Config) -> Vec<String> {
+    let grouped = config.groups.iter().flat_map(|group| &group.apps);
+    config.pinned.iter().chain(grouped).cloned().collect()
+}
+
 fn chosen_tiles(config: &Config) -> Option<tiles::Style> {
     config.icon_tiles.then(|| tiles::Style::of(config))
 }
@@ -664,7 +670,7 @@ impl App {
         self.strings = strings;
         self.appearance = config.appearance;
         self.tiles = chosen_tiles(&config);
-        self.dock_pins = config.pinned;
+        self.dock_pins = dock_pins(&config);
         self.config = config.search;
         self.sync_hotkey();
         if language_changed {

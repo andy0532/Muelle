@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use muelle_shell::{session, start_pins};
+use muelle_shell::{dock_link, pins, session, start_pins};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -21,7 +21,7 @@ use windows::core::{BOOL, PWSTR};
 
 use super::{Action, App};
 use crate::categories::{self, Category};
-use crate::launchpad::{self, Choice, POWER_WIDTH, Popup, Slot, USER_MENU_WIDTH};
+use crate::launchpad::{self, Choice, POWER_WIDTH, Popup, Shift, Slot, USER_MENU_WIDTH};
 use crate::render::BAR_HEIGHT;
 use crate::search::{Entry, Kind};
 use crate::state::{Held, Launch};
@@ -658,7 +658,16 @@ impl App {
             let file = shell::file_behind(&entry.target);
             return Some(self.choices(file.as_deref().unwrap_or(&entry.target), "", false));
         }
-        Some(self.choices(&entry.target, &entry.name, true))
+        let mut items = self.choices(&entry.target, &entry.name, true);
+        if let Slot::Pinned(place) = slot {
+            // Only among those that fit on the page.
+            let shown = (launch.screen().cells.iter())
+                .filter(|(slot, _)| matches!(slot, Slot::Pinned(_)))
+                .count();
+            let shifts = Shift::from(place, shown).into_iter();
+            items.splice(..0, shifts.map(|to| Choice::Move(entry.target.clone(), to)));
+        }
+        Some(items)
     }
 
     fn result_item(&mut self, x: f32, y: f32) -> Option<Vec<Choice>> {
@@ -679,10 +688,10 @@ impl App {
         }
     }
 
-    /// What can be done with `target`.
+    /// What can be done with `target`, in the order of Start's own menu.
     fn choices(&self, target: &str, name: &str, app: bool) -> Vec<Choice> {
-        let mut items = vec![Choice::Open(target.to_string())];
         if !app {
+            let mut items = vec![Choice::Open(target.to_string())];
             if launchpad::is_runnable(target) {
                 items.push(Choice::RunAsAdmin(target.to_string()));
             }
@@ -690,21 +699,27 @@ impl App {
             items.push(Choice::CopyPath(target.to_string()));
             return items;
         }
+        let pinned = self
+            .launch
+            .as_ref()
+            .is_some_and(|launch| launch.pinned.iter().any(|e| e.target == target));
+        let mut items = vec![if pinned {
+            Choice::Unpin(target.to_string())
+        } else {
+            Choice::Pin(target.to_string())
+        }];
         if let Some(path) = shell::file_behind(target) {
             if launchpad::is_runnable(&path) {
                 items.push(Choice::RunAsAdmin(path.clone()));
             }
             items.push(Choice::Reveal(path));
         }
-        let pinned = self
-            .launch
-            .as_ref()
-            .is_some_and(|launch| launch.pinned.iter().any(|e| e.target == target));
-        items.push(if pinned {
-            Choice::Unpin(target.to_string())
-        } else {
-            Choice::Pin(target.to_string())
-        });
+        items.extend(pins::listed_app_id(target).map(|id| {
+            match self.dock_pins.iter().find(|pin| pins::is_pin_of(pin, &id)) {
+                Some(pin) => Choice::UnpinFromDock(pin.clone()),
+                None => Choice::PinToDock(id),
+            }
+        }));
         items.push(if self.hidden.contains(target) {
             Choice::Unhide(target.to_string())
         } else {
@@ -742,6 +757,27 @@ impl App {
                     launch.selected = None;
                 }
                 self.list_apps();
+                return Action::Redraw;
+            }
+            Choice::Move(target, to) => {
+                if let Some(launch) = &mut self.launch {
+                    self.pins.shift(&launch.pinned, &target, to);
+                    launch.selected = None;
+                    launch.hold = None;
+                }
+                self.list_apps();
+                return Action::Redraw;
+            }
+            Choice::PinToDock(id) => {
+                if dock_link::set_pinned(&id, true) {
+                    self.dock_pins.push(id);
+                }
+                return Action::Redraw;
+            }
+            Choice::UnpinFromDock(id) => {
+                if dock_link::set_pinned(&id, false) {
+                    self.dock_pins.retain(|pin| *pin != id);
+                }
                 return Action::Redraw;
             }
             Choice::Open(target) => {

@@ -15,12 +15,12 @@ use windows::Win32::{
             EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW,
             EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
             EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, HMENU, KillTimer, MA_ACTIVATE,
-            MA_NOACTIVATE, OBJID_WINDOW, PostMessageW, PostQuitMessage, SPI_SETDESKWALLPAPER,
-            SetTimer, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
-            WM_DWMCOLORIZATIONCOLORCHANGED, WM_INITMENUPOPUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
-            WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP,
-            WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK,
-            WTS_SESSION_UNLOCK,
+            MA_NOACTIVATE, OBJID_WINDOW, PostMessageW, PostQuitMessage, ReplyMessage,
+            SPI_SETDESKWALLPAPER, SetTimer, WM_CAPTURECHANGED, WM_COPYDATA, WM_DESTROY,
+            WM_DISPLAYCHANGE, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_INITMENUPOPUP,
+            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+            WM_MOUSEMOVE, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER,
+            WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
         },
     },
 };
@@ -1389,6 +1389,16 @@ pub(super) unsafe extern "system" fn wndproc(
                 app.schedule_update();
                 Ok(())
             });
+        }
+        WM_COPYDATA => {
+            // SAFETY: The data of the message being handled.
+            if let Some((id, pinned)) = unsafe { muelle_shell::dock_link::pin_request(l) } {
+                // Launchpad does not wait while the dock is drawn.
+                // SAFETY: Answers the message being handled.
+                let _ = unsafe { ReplyMessage(LRESULT(1)) };
+                with_app_then("fijar desde Launchpad", |app| app.set_pinned(id, pinned));
+                return LRESULT(1);
+            }
         }
         _ if CONFIG_CHANGED.get() == Some(&msg) => with_app("ajustes", |app| {
             app.reload_config()?;

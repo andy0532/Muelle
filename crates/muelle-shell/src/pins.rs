@@ -449,6 +449,58 @@ fn shortcut_id_with(link: &Path, keep_argument_links: bool) -> Option<String> {
     })
 }
 
+/// The dock's id for `target`, an app of the Start menu's list
+/// (`shell:AppsFolder\...`): the program itself for a plain shortcut to one,
+/// as its windows are tracked, else the app as Windows lists it. `None` for
+/// Explorer, which the dock pins by a setting.
+///
+/// Requires COM to be initialized on the calling thread.
+#[must_use]
+pub fn listed_app_id(target: &str) -> Option<String> {
+    let app = target.strip_prefix(APPS_FOLDER)?;
+    if app.eq_ignore_ascii_case(EXPLORER_APP_ID) {
+        return None;
+    }
+    // SAFETY: Reads two properties of an existing shell item.
+    let (program, arguments) = unsafe {
+        let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(target), None).ok()?;
+        let read = |key| item.GetString(key).ok().and_then(|text| take_string(text));
+        (
+            read(&PKEY_Link_TargetParsingPath),
+            read(&PKEY_Link_Arguments).unwrap_or_default(),
+        )
+    };
+    Some(match program {
+        Some(program)
+            if plain_arguments(&arguments)
+                && is_program(&program)
+                && Path::new(&program).is_file() =>
+        {
+            normalize_id(&program)
+        }
+        _ => target.to_owned(),
+    })
+}
+
+/// Whether a shortcut only opens its program: without arguments, or with the
+/// tag Chromium browsers add to say where they were opened from.
+fn plain_arguments(arguments: &str) -> bool {
+    let arguments = arguments.trim();
+    arguments.is_empty()
+        || (arguments.starts_with("--source-shortcut-location=") && !arguments.contains(' '))
+}
+
+/// Whether the dock's `pin` stands for the app `id` of [`listed_app_id`]: the
+/// same one, or a browser pinned by its default profile.
+#[must_use]
+pub fn is_pin_of(pin: &str, id: &str) -> bool {
+    pin == id
+        || crate::browser_profiles::Profile::parse(pin).is_some_and(|profile| {
+            profile.is_default()
+                && crate::browser_profiles::program(pin).is_some_and(|program| program == id)
+        })
+}
+
 /// `true` when Windows lists `app_id` as an app of its own rather than as a
 /// shortcut to `program`, the program that runs it: a web app inside a
 /// browser. The browser's own identity (`MSEdge`, `Chrome`) is a shortcut to
@@ -1250,6 +1302,26 @@ mod tests {
         );
         // Missing icon file is ignored cleanly.
         assert_eq!(custom_icon_from_location(exe, "", ico, 0, |_| false), None);
+    }
+
+    #[test]
+    fn a_browser_is_pinned_as_itself_or_by_its_default_profile() {
+        let edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+        let id = normalize_id(edge);
+        let profile = |folder: &str| {
+            let command = format!("\"{edge}\" --profile-directory=\"{folder}\"");
+            crate::browser_profiles::Profile::from_command(edge, "MSEdge", &command)
+                .map(|profile| profile.id())
+                .unwrap_or_default()
+        };
+        assert!(is_pin_of(&id, &id) && is_pin_of(&profile("Default"), &id));
+        assert!(!is_pin_of(&profile("Profile 1"), &id));
+        assert!(!is_pin_of(&profile("Default"), "c:\\other\\msedge.exe"));
+        assert!(plain_arguments("") && plain_arguments("--source-shortcut-location=start-menu"));
+        assert!(!plain_arguments("--app-id=abc") && !plain_arguments("-k start"));
+        assert!(!plain_arguments(
+            "--source-shortcut-location=start-menu --app-id=abc"
+        ));
     }
 
     #[test]

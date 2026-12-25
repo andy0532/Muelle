@@ -7,7 +7,9 @@ use windows_numerics::Matrix3x2;
 
 use super::{Layout, Painter, View, color, glyph, rect};
 use crate::categories::Category;
-use crate::launchpad::{self, Area, CARD, Choice, Heading, ICON, PREVIEW, PREVIEWS, Slot};
+use crate::launchpad::{
+    self, Area, CARD, Choice, Heading, ICON, POPUP_BREAK, PREVIEW, PREVIEWS, Shift, Slot,
+};
 use crate::search::{Entry, Kind};
 use crate::state::Launch;
 use crate::strings::Strings;
@@ -33,6 +35,11 @@ fn label(choice: &Choice, strings: &Strings) -> &'static str {
         Choice::SignOut => strings.sign_out,
         Choice::Restart => strings.restart,
         Choice::ShutDown => strings.shut_down,
+        Choice::Move(_, Shift::First) => strings.move_first,
+        Choice::Move(_, Shift::Left(_)) => strings.move_left,
+        Choice::Move(_, Shift::Right(_)) => strings.move_right,
+        Choice::PinToDock(_) => strings.pin_to_dock,
+        Choice::UnpinFromDock(_) => strings.unpin_from_dock,
         Choice::Pin(_) => strings.pin,
         Choice::Unpin(_) => strings.unpin,
         Choice::Open(_) => strings.open,
@@ -48,17 +55,28 @@ fn label(choice: &Choice, strings: &Strings) -> &'static str {
     }
 }
 
-/// The icon of a choice about the PC or its user, in Segoe Fluent Icons.
-fn symbol(choice: &Choice) -> Option<&'static str> {
-    Some(match choice {
+/// The icon of a choice, in Segoe Fluent Icons: Start's own where it has one.
+fn symbol(choice: &Choice) -> &'static str {
+    match choice {
         Choice::Lock => "\u{E72E}",
         Choice::Sleep => "\u{E708}",
         Choice::ShutDown => "\u{E7E8}",
         Choice::Restart => "\u{E777}",
         Choice::SignOut => "\u{F3B1}",
         Choice::AccountSettings => "\u{E713}",
-        _ => return None,
-    })
+        Choice::Move(_, Shift::First) => "\u{E742}",
+        Choice::Move(_, Shift::Left(_)) => "\u{E72B}",
+        Choice::Move(_, Shift::Right(_)) => "\u{E72A}",
+        Choice::Pin(_) | Choice::PinToDock(_) => "\u{E718}",
+        Choice::Unpin(_) | Choice::UnpinFromDock(_) => "\u{E77A}",
+        Choice::Open(_) => "\u{E8A7}",
+        Choice::RunAsAdmin(_) => "\u{E7EF}",
+        Choice::Reveal(_) => "\u{E838}",
+        Choice::CopyPath(_) => "\u{E8C8}",
+        Choice::Uninstall(_) => "\u{E74D}",
+        Choice::Hide(_) | Choice::ShowHidden(false) => "\u{ED1A}",
+        Choice::Unhide(_) | Choice::ShowHidden(true) => "\u{E7B3}",
+    }
 }
 
 impl Painter<'_> {
@@ -455,6 +473,11 @@ impl Painter<'_> {
         self.outline(area, 14.0);
         for (index, choice) in popup.items.iter().enumerate() {
             let row = popup.row(index, width, height);
+            if popup.starts_section(index) {
+                let y = row.top - POPUP_BREAK / 2.0;
+                let line = rect(area.left, y - 0.5, area.right, y + 0.5);
+                self.fill(line, 0.0, self.palette.line);
+            }
             let hovered = popup.hovered == Some(index);
             if hovered {
                 self.fill(of(row), 9.0, self.palette.accent);
@@ -473,14 +496,11 @@ impl Painter<'_> {
                 _ if launch.confirming == Some(index) => view.strings.confirm.to_string(),
                 _ => label(choice, view.strings).to_string(),
             };
-            let icon = symbol(choice);
-            if let Some(icon) = icon {
-                let left = row.left + 8.0;
-                let place = rect(left, row.top, left + 24.0, row.top + row.height);
-                self.text(icon, &self.formats.small_glyph, place, ink);
-            }
+            let left = row.left + 8.0;
+            let place = rect(left, row.top, left + 24.0, row.top + row.height);
+            self.text(symbol(choice), &self.formats.small_glyph, place, ink);
             let inside = rect(
-                row.left + if icon.is_some() { 42.0 } else { 12.0 },
+                row.left + 42.0,
                 row.top,
                 row.left + row.width,
                 row.top + row.height,
@@ -625,7 +645,15 @@ mod tests {
         } else {
             Duration::from_millis(50)
         };
-        for (index, dark) in [(0, true), (1, true), (2, true), (3, true), (4, false)] {
+        for (index, dark) in [
+            (0, true),
+            (1, true),
+            (2, true),
+            (3, true),
+            (4, false),
+            (5, true),
+            (6, false),
+        ] {
             launch.searching = index == 1;
             let (button, items, width) = if index == 2 {
                 let items = vec![
@@ -645,6 +673,25 @@ mod tests {
                 .area(button)
                 .filter(|_| index == 2 || index == 4)
                 .map(|area| Popup::above(items, area, width, index == 2));
+            if index > 4 {
+                let app = String::new;
+                let mut items: Vec<Choice> = (Shift::from(2, 8).into_iter())
+                    .map(|to| Choice::Move(app(), to))
+                    .collect();
+                items.extend([
+                    Choice::Unpin(app()),
+                    Choice::RunAsAdmin(app()),
+                    Choice::Reveal(app()),
+                    Choice::PinToDock(app()),
+                    Choice::Hide(app()),
+                    Choice::Uninstall(crate::uninstall::Removal::Settings),
+                ]);
+                let at = launch.screen().area(Slot::Pinned(2));
+                launch.popup = at.map(|area| Popup {
+                    hovered: (index == 6).then_some(4),
+                    ..Popup::new(items, (area.left + 70.0, area.top + 40.0))
+                });
+            }
             if index == 3 {
                 launch.look_into(0);
             } else {

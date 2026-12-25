@@ -25,6 +25,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   from the menu bar of a display with a different scale from the main one. The
   notification center also goes back to the main display when it closes, where
   Win+N opens it (#308).
+- An app's right-click menu in Launchpad now looks and works like Start's: with
+  icons and in sections. It can also move a pinned app to the front, left or
+  right, and pin an app to the Dock or unpin it.
 
 ### Español
 
@@ -44,6 +47,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   abrirlos desde la barra superior de una pantalla con otra escala que la
   principal. Además, el centro de notificaciones vuelve a la pantalla principal
   al cerrarse, que es donde lo abre Win+N (#308).
+- El menú de clic derecho de una app en Launchpad ahora se parece al de Inicio y
+  funciona como él: con iconos y por secciones. También permite mover una app
+  anclada al principio, a la izquierda o a la derecha, y anclar una app al Dock
+  o desanclarla.
 
 ## [0.1.52]
 

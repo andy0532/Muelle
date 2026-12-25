@@ -15,7 +15,7 @@ use std::{
 use anyhow::Result;
 use muelle_config::Config;
 use muelle_core::roster::Roster;
-use muelle_shell::pins::{app_exists, taskbar_pins_if_readable};
+use muelle_shell::pins::{app_exists, forget_shortcut, taskbar_pins_if_readable};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
     System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
@@ -23,7 +23,7 @@ use windows::Win32::{
 };
 
 use super::{
-    App, PINS_READ, QueryGate,
+    App, Outside, PINS_READ, QueryGate,
     preferences::{apply_explorer_pin, save_settings},
 };
 
@@ -91,6 +91,29 @@ fn follow_taskbar(config: &mut Config, roster: &mut Roster, current: Vec<String>
 }
 
 impl App {
+    /// Pins or unpins the app `id`, from its menu or from Launchpad's.
+    /// Unpinning here also unpins on the Windows taskbar, as there is only one
+    /// taskbar for the user. Pinning cannot go the other way.
+    pub(super) fn set_pinned(&mut self, id: String, pinned: bool) -> Result<Option<Outside>> {
+        if self.roster.is_pinned(&id) == pinned {
+            return Ok(None);
+        }
+        let on_taskbar = self
+            .config
+            .taskbar_pins
+            .as_ref()
+            .is_some_and(|pins| pins.contains(&id));
+        if pinned {
+            self.roster.pin(&id);
+        } else {
+            self.roster.unpin(&id);
+            forget_shortcut(&id);
+        }
+        save_settings(&self.roster, &self.config);
+        self.refresh()?;
+        Ok((!pinned && on_taskbar).then_some(Outside::UnpinFromTaskbar(id)))
+    }
+
     /// Reads the taskbar's pins and looks for the dock's apps on a background
     /// thread; `PINS_READ` brings the result. Asked again meanwhile, that
     /// thread reads once more when it ends.
