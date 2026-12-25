@@ -45,6 +45,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   switch, and the island's options lined up as a plain list.
 - When an app's unread badge goes up, its Dock icon now bounces and a hidden
   Dock comes out, not only when the app flashes its taskbar button (#322).
+- Once a day the mascot comes back from a trip with a postcard. It carries the
+  envelope on the Dock and in the menu bar until you click it: the envelope
+  opens, and the card shows where it has been and turns over to its message.
+  There are special ones for Christmas and New Year, and a few rare places.
 
 ### Español
 
@@ -88,6 +92,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Cuando sube la insignia de no leídos de una app, su icono del Dock ahora
   rebota y un Dock oculto aparece, no solo cuando la app parpadea en la barra
   de tareas (#322).
+- Una vez al día la mascota vuelve de viaje con una postal. Lleva el sobre en
+  el Dock y en la barra superior hasta que haces clic en ella: el sobre se
+  abre, y la postal enseña dónde ha estado y se gira para mostrar su mensaje.
+  Hay especiales de Navidad y Año Nuevo, y algunos lugares raros.
 
 ## [0.1.50]
 

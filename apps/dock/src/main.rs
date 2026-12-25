@@ -44,6 +44,7 @@ mod minimize_hook;
 mod moments;
 mod multi_window_view;
 mod overlays;
+mod postcards;
 mod quote;
 mod recovery;
 mod scene;

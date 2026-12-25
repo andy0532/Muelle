@@ -458,6 +458,11 @@ fn react(
 }
 
 /// A sprite showing `image` at its exact size, never smoothed.
+/// `character` happy, a pixel a cell, for its postcards.
+pub fn portrait(character: Character) -> IconImage {
+    pose_image(character, Face::Happy, false, 1)
+}
+
 fn sprite(gfx: &Gfx, image: &IconImage) -> Result<SpriteVisual> {
     let c = &gfx.compositor;
     let brush = c.CreateSurfaceBrushWithSurface(&gfx.image_surface(image)?)?;

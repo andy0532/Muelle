@@ -1,5 +1,8 @@
 //! The companion's rounds, and its native windows offscreen.
 use super::*;
+use anyhow::Context;
+use muelle_core::frame::DockEdge;
+use windows::Win32::{Foundation::RECT, UI::WindowsAndMessaging::GetWindowRect};
 
 #[test]
 fn every_dock_round_is_mostly_rest_and_returns_home() {
@@ -12,7 +15,7 @@ fn every_dock_round_is_mostly_rest_and_returns_home() {
                 _ => None,
             })
             .collect();
-        assert_eq!(walks, [Spot::Away, Spot::Home]);
+        assert_eq!(walks, [Stop::Away, Stop::Home]);
         let rest: f32 = acts
             .iter()
             .map(|act| match act {
@@ -32,7 +35,7 @@ fn a_bar_visit_crosses_and_comes_back_then_travels() {
         .iter()
         .filter(|act| matches!(act, Act::Walk(_)))
         .collect();
-    assert_eq!(walks, [&Act::Walk(Spot::Away), &Act::Walk(Spot::Home)]);
+    assert_eq!(walks, [&Act::Walk(Stop::Away), &Act::Walk(Stop::Home)]);
     assert_eq!(&acts[acts.len() - 2..], [Act::Leave, Act::Travel]);
     assert_eq!(acts.iter().filter(|act| **act == Act::Workout).count(), 1);
 }
@@ -89,7 +92,6 @@ fn walking_stays_inside_tiny_and_large_docks_at_every_scale() {
 #[test]
 #[ignore = "Offscreen test-owned companion windows only; no input or system setting changes"]
 fn native_companions_greet_walk_visit_the_bar_and_release_their_windows() -> Result<()> {
-    use muelle_core::frame::DockEdge;
     use windows::Win32::{
         System::WinRT::{
             CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
@@ -233,6 +235,36 @@ fn native_companions_greet_walk_visit_the_bar_and_release_their_windows() -> Res
             assert_eq!(view.advance(&gfx)?, Next::Wait(APPEAR));
             assert!(view.on_bar());
         }
+    }
+    // The postcard is handed over from where it stands, on every side.
+    for (edge, toward) in [
+        (DockEdge::Bottom, Toward::Up),
+        (DockEdge::Left, Toward::Right),
+        (DockEdge::Right, Toward::Left),
+    ] {
+        let place = Place::Along {
+            left: -32000,
+            right: -31200,
+            top: -32000,
+            edge,
+        };
+        let mut view = Companion::new(&gfx, Character::Fox, place, 1.0, Entrance::Quiet, None)?;
+        view.set_motion(true)?;
+        assert!(view.hands_over().is_none(), "nothing to hand over");
+        view.carry(&gfx, true)?;
+        let spot = view.hands_over().context("it carries its postcard")?;
+        assert_eq!(spot.toward, toward);
+        let mut hit = RECT::default();
+        // SAFETY: Our own window.
+        unsafe { GetWindowRect(view.hit, &mut hit)? };
+        assert!((hit.left..=hit.right).contains(&spot.at.x), "{hit:?}");
+        assert!((hit.top..=hit.bottom).contains(&spot.at.y), "{hit:?}");
+        // As the picture with its envelope, turned with it.
+        let (width, height) = (hit.right - hit.left, hit.bottom - hit.top);
+        let along = if edge.is_vertical() { height } else { width };
+        assert!((along as f32 - view.reach()).abs() <= 1.0 && view.reach() > view.size.0);
+        view.carry(&gfx, false)?;
+        assert!(view.hands_over().is_none());
     }
     assert_eq!(unsafe { GetForegroundWindow() }, foreground);
     Ok(())

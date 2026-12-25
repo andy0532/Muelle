@@ -87,7 +87,7 @@ use crate::{
     usage::{ActiveProviders, Monitor as UsageMonitor, Provider, Snapshot},
 };
 
-pub(crate) use clock::days_from_civil;
+pub(crate) use clock::{days_from_civil, short_date};
 use controls::media_time;
 use island::IslandGeometry;
 use paint::rgba;

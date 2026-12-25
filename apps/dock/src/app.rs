@@ -40,6 +40,7 @@ mod menus;
 mod mirror_cards;
 mod mirrors;
 mod pin_sync;
+mod postcards;
 mod preferences;
 mod previews;
 mod recent_dedup;
@@ -127,7 +128,7 @@ pub use events::{
     menu_bar_slider_press, menu_bar_slider_release, menu_bar_tick, menu_bar_tray_changed,
     menu_bar_tray_context, menu_bar_volume_flush, multi_window_view_dismiss,
     multi_window_view_middle_click, multi_window_view_press, multi_window_view_release,
-    multi_window_view_scroll, multi_window_view_tick, shelf_drag,
+    multi_window_view_scroll, multi_window_view_tick, postcard_event, shelf_drag,
 };
 pub(crate) use input::primary_button_down;
 pub use lifecycle::{request_quit, run};
@@ -1063,6 +1064,7 @@ pub(crate) struct App {
     dock_shelf: dock_shelf::State,
     dock_quote: dock_quote::State,
     dock_moments: dock_moments::State,
+    postcards: postcards::State,
     /// The display whose Dock the cards' open popup or menu belongs to; none
     /// is the main Dock.
     popup_screen: Option<RECT>,

@@ -226,6 +226,12 @@ pub fn dock_shelf_popup_event(hwnd: HWND, event: crate::dock_shelf::PopupEvent) 
     });
 }
 
+pub fn postcard_event(hwnd: HWND, event: crate::postcards::window::Event) {
+    with_app("postal de la mascota", |app| {
+        app.handle_postcard_event(hwnd, event)
+    });
+}
+
 pub fn dock_notice_event(hwnd: HWND, x: f32, y: f32) {
     with_app("aviso de Claude Code en el dock", |app| {
         app.handle_dock_notice_event(hwnd, x, y)

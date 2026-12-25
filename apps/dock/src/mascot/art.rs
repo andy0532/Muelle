@@ -287,6 +287,29 @@ pub(super) fn emote_image(emote: Emote, cell: u32) -> IconImage {
     paint(&rows, cell)
 }
 
+/// The day's postcard in its envelope, sealed.
+const MAIL: &[&str] = &[
+    "kkkkkkkkkkkkk",
+    "ktccccccccctk",
+    "kctcccccccctk",
+    "kcctccccctcck",
+    "kccctmmmtccck",
+    "kcccctmtcccck",
+    "kccccccccccck",
+    "kccccccccccck",
+    "kkkkkkkkkkkkk",
+];
+
+/// The envelope at `cell` pixels a cell, whole ones except in the menu bar.
+pub(super) fn mail_image(cell: f32, on_bar: bool) -> IconImage {
+    let rows: Vec<Vec<u8>> = MAIL.iter().map(|row| row.as_bytes().to_vec()).collect();
+    if !on_bar {
+        return paint(&rows, cell.round().max(1.0) as u32);
+    }
+    let size = |cells: usize| (cells as f32 * cell).round() as u32;
+    shrink(&paint(&rows, 8), size(rows[0].len()), size(rows.len()))
+}
+
 /// `grid` with a one-cell dark outline around everything drawn, the grid
 /// growing a cell on each side to hold it.
 pub(super) fn outlined(grid: &[Vec<u8>]) -> Vec<Vec<u8>> {

@@ -365,6 +365,7 @@ impl App {
             || self.dock_usage.popup.is_some()
             || self.dock_shelf.popup.is_some()
             || self.dock_status.volume_popup.is_some()
+            || self.postcards.shown.is_some()
     }
 
     /// Only one card's popup is open at a time.
@@ -376,5 +377,6 @@ impl App {
         self.close_dock_usage_popup();
         self.close_dock_shelf_popup();
         self.close_dock_volume_popup();
+        self.close_postcard();
     }
 }

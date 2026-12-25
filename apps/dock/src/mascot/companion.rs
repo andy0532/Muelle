@@ -8,13 +8,16 @@
 //! double hop.
 
 use super::{
-    Character, Face, Gfx, Place, create_window,
+    Character, Face, Gfx, Place,
+    art::{cells, mail_image},
+    create_window,
     groove::{self, Groove},
-    placement::Geometry,
+    placement::{Geometry, Turn},
     pose_image, pose_image_sized, sprite,
     workout::{self, Workout},
 };
 use anyhow::Result;
+use muelle_core::frame::DockEdge;
 #[path = "companion/playback.rs"]
 mod playback;
 use playback::Playback;
@@ -30,7 +33,7 @@ use windows::{
     },
     Win32::{
         Foundation::HWND,
-        Foundation::{LPARAM, LRESULT, WPARAM},
+        Foundation::{LPARAM, LRESULT, POINT, WPARAM},
         System::LibraryLoader::GetModuleHandleW,
         System::WinRT::Composition::ICompositorDesktopInterop,
         UI::{
@@ -62,6 +65,8 @@ const LEAVE: Duration = Duration::from_millis(600);
 const SPEED: f32 = 55.0;
 /// `WM_MOUSELEAVE`, which the bindings keep with the common controls.
 const WM_MOUSELEAVE: u32 = 0x02A3;
+/// How many cells of its envelope are over it.
+const HELD_OVER: f32 = 6.0;
 /// A hover reacts at most this often.
 const HOVER_AGAIN: Duration = Duration::from_millis(1500);
 
@@ -171,9 +176,26 @@ pub enum Next {
     Travel,
 }
 
+/// Where it stands on screen as it hands its postcard over: over its head on
+/// the dock, under its feet in the menu bar. The card opens `toward` the
+/// middle of the screen from there.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    pub at: POINT,
+    pub toward: Toward,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toward {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
 /// Where a walk ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Spot {
+enum Stop {
     /// Its resting place: right of the dock's middle; the bar's start.
     Home,
     /// The far end of its walk.
@@ -186,7 +208,7 @@ enum Act {
     Blink,
     Smile,
     Hop(u8),
-    Walk(Spot),
+    Walk(Stop),
     Workout,
     Groove,
     Appear,
@@ -200,7 +222,7 @@ fn dock_cycle(trip: bool) -> Vec<Act> {
     let secs = Duration::from_secs_f32;
     let mut acts = vec![
         Act::Rest(secs(3.5)),
-        Act::Walk(Spot::Away),
+        Act::Walk(Stop::Away),
         Act::Rest(secs(2.5)),
         Act::Workout,
         Act::Rest(secs(3.0)),
@@ -208,7 +230,7 @@ fn dock_cycle(trip: bool) -> Vec<Act> {
         Act::Rest(secs(4.5)),
         Act::Hop(1),
         Act::Rest(secs(3.5)),
-        Act::Walk(Spot::Home),
+        Act::Walk(Stop::Home),
         Act::Rest(secs(3.0)),
         Act::Groove,
         Act::Rest(secs(3.5)),
@@ -226,14 +248,14 @@ fn bar_cycle() -> Vec<Act> {
     let secs = Duration::from_secs_f32;
     vec![
         Act::Rest(secs(0.5)),
-        Act::Walk(Spot::Away),
+        Act::Walk(Stop::Away),
         Act::Smile,
         Act::Rest(secs(1.2)),
         Act::Workout,
         Act::Rest(secs(0.8)),
         Act::Blink,
         Act::Rest(secs(0.8)),
-        Act::Walk(Spot::Home),
+        Act::Walk(Stop::Home),
         Act::Rest(secs(0.5)),
         Act::Groove,
         Act::Rest(secs(0.5)),
@@ -261,11 +283,14 @@ pub struct Companion {
     happy: SpriteVisual,
     love: SpriteVisual,
     workout: Option<Workout>,
+    /// The day's postcard in its hand, while it has not been opened.
+    mail: Option<SpriteVisual>,
     /// Made the first time it puts its sunglasses on, then kept.
     groove: Option<Groove>,
     /// Takes the pointer over it while it stands still (see
-    /// `create_hit_window`); none on a side dock, where it is turned.
-    hit: Option<HWND>,
+    /// `create_hit_window`).
+    hit: HWND,
+    turn: Turn,
     /// The window's corner on screen and the companion's size in it.
     origin: (i32, i32),
     size: (f32, f32),
@@ -335,16 +360,12 @@ impl Companion {
             6.0 * cell
         };
         let hwnd = create_window(rect, owner, place)?;
-        // Upright only: a side dock turns the scene, and it takes no pointer.
-        let hit = (turn.matrix().is_none())
-            .then(|| create_hit_window(owner))
-            .transpose()
-            .inspect_err(|_| {
-                // SAFETY: Our own window, created above.
-                unsafe {
-                    let _ = DestroyWindow(hwnd);
-                }
-            })?;
+        let hit = create_hit_window(owner).inspect_err(|_| {
+            // SAFETY: Our own window, created above.
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+        })?;
         let built = || -> Result<Self> {
             // SAFETY: This is our own live, still-hidden window.
             let target = unsafe {
@@ -390,7 +411,9 @@ impl Companion {
                 love,
                 workout: None,
                 groove: None,
+                mail: None,
                 hit,
+                turn,
                 origin: (rect.left, rect.top),
                 size: crab,
                 still: false,
@@ -421,9 +444,7 @@ impl Companion {
                 // SAFETY: Construction failed before ownership was transferred.
                 unsafe {
                     let _ = DestroyWindow(hwnd);
-                    if let Some(hit) = hit {
-                        let _ = DestroyWindow(hit);
-                    }
+                    let _ = DestroyWindow(hit);
                 }
                 Err(error)
             }
@@ -452,6 +473,82 @@ impl Companion {
     /// Whether its next dock round ends with a visit to the menu bar.
     pub fn set_trip_due(&mut self, due: bool) {
         self.trip_due = due;
+    }
+
+    /// Takes the day's envelope in its hand, or lets go of it.
+    pub fn carry(&mut self, gfx: &Gfx, mail: bool) -> Result<()> {
+        if mail == self.mail.is_some() {
+            return Ok(());
+        }
+        if let Some(mail) = self.mail.take() {
+            self.path.Children()?.Remove(&mail)?;
+            self.fit_hit();
+            return Ok(());
+        }
+        let cell = self.size.0 / cells(self.character).0 as f32;
+        let mail = sprite(gfx, &mail_image(cell, self.on_bar()))?;
+        let held = mail.Size()?;
+        mail.SetOffset(Vector3::new(
+            // Held out to its side, clear of every face.
+            (self.size.0 - HELD_OVER * cell).round(),
+            (self.size.1 - held.Y).round(),
+            0.0,
+        ))?;
+        self.path.Children()?.InsertAtTop(&mail)?;
+        self.mail = Some(mail);
+        self.fit_hit();
+        Ok(())
+    }
+
+    /// What it holds takes the pointer too, from now on.
+    fn fit_hit(&mut self) {
+        if self.still && !self.is_paused() {
+            self.place_hit(true);
+        }
+    }
+
+    /// Its width with what it holds, which takes the pointer too.
+    fn reach(&self) -> f32 {
+        let held = self.mail.as_ref().and_then(|mail| {
+            let (at, size) = (mail.Offset().ok()?, mail.Size().ok()?);
+            Some(at.X + size.X)
+        });
+        held.unwrap_or_default().max(self.size.0)
+    }
+
+    /// Where it hands its postcard over, if it carries one and stands still.
+    pub fn hands_over(&self) -> Option<Spot> {
+        if self.mail.is_none() || !self.still || self.is_paused() {
+            return None;
+        }
+        let below = self.on_bar();
+        let (x, y) = self.on_screen(self.size.0 / 2.0, if below { self.size.1 } else { 0.0 });
+        Some(Spot {
+            at: POINT { x, y },
+            toward: match self.turn.edge {
+                _ if below => Toward::Down,
+                DockEdge::Bottom => Toward::Up,
+                DockEdge::Left => Toward::Right,
+                DockEdge::Right => Toward::Left,
+            },
+        })
+    }
+
+    /// Where a point of its upright picture is on screen, turned with it on a
+    /// side dock.
+    fn on_screen(&self, x: f32, y: f32) -> (i32, i32) {
+        let (x, y) = (self.playback.fit_x(self.x) + x, self.ground + y);
+        let (x, y) = self.turn.matrix().map_or((x, y), |m| {
+            (x * m.M11 + y * m.M21 + m.M41, x * m.M12 + y * m.M22 + m.M42)
+        });
+        (
+            self.origin.0 + x.round() as i32,
+            self.origin.1 + y.round() as i32,
+        )
+    }
+
+    pub fn scale(&self) -> f32 {
+        self.scale
     }
 
     /// Whether it is in the menu bar.
@@ -567,8 +664,8 @@ impl Companion {
             }
             Act::Walk(spot) => {
                 let to = match spot {
-                    Spot::Home => self.home,
-                    Spot::Away => self.away,
+                    Stop::Home => self.home,
+                    Stop::Away => self.away,
                 };
                 self.walk(gfx, to)?
             }
@@ -636,6 +733,10 @@ impl Companion {
                 return Ok(Next::Travel);
             }
         };
+        if let Some(mail) = &self.mail {
+            // Both hands on the bar.
+            mail.SetOpacity(if act == Act::Workout { 0.0 } else { 1.0 })?;
+        }
         // It takes the pointer only while it stands where it is.
         self.place_hit(!matches!(
             act,
@@ -647,9 +748,11 @@ impl Companion {
     /// Puts its hit window over it, or out of the way.
     fn place_hit(&mut self, still: bool) {
         self.still = still;
-        let Some(hit) = self.hit else {
-            return;
-        };
+        let hit = self.hit;
+        let (a, b) = (
+            self.on_screen(0.0, 0.0),
+            self.on_screen(self.reach(), self.size.1),
+        );
         // SAFETY: Our own window; never activated, its z-order kept (it is
         // owned, so above the companion and the dock or bar).
         unsafe {
@@ -657,10 +760,10 @@ impl Companion {
                 SetWindowPos(
                     hit,
                     None,
-                    self.origin.0 + self.playback.fit_x(self.x).round() as i32,
-                    self.origin.1 + self.ground.round() as i32,
-                    self.size.0.round() as i32,
-                    self.size.1.round() as i32,
+                    a.0.min(b.0),
+                    a.1.min(b.1),
+                    (a.0 - b.0).abs(),
+                    (a.1 - b.1).abs(),
                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW,
                 )
             } else {
@@ -799,9 +902,7 @@ impl Drop for Companion {
         // SAFETY: This type uniquely owns its windows, on its UI thread.
         unsafe {
             let _ = DestroyWindow(self.hwnd);
-            if let Some(hit) = self.hit {
-                let _ = DestroyWindow(hit);
-            }
+            let _ = DestroyWindow(self.hit);
         }
     }
 }

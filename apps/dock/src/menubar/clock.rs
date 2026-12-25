@@ -20,6 +20,7 @@ use windows_collections::IIterable;
 const DATE_TEMPLATE: &str = "dayofweek.abbreviated month.abbreviated day";
 const DAY_TEMPLATE: &str = "dayofweek.abbreviated day";
 const LONG_TEMPLATE: &str = "dayofweek.full month.full day";
+const SHORT_TEMPLATE: &str = "month.abbreviated day";
 /// Seconds between the Windows FILETIME epoch (1601-01-01) and Unix epoch (1970-01-01).
 const WINDOWS_EPOCH_OFFSET_SECS: i64 = 11_644_473_600;
 const TICKS_PER_SECOND: i64 = 10_000_000;
@@ -57,6 +58,11 @@ pub(super) fn text(format: ClockFormat, seconds: bool) -> String {
 /// Weekday, day and month in words, for under a clock that shows only the time.
 pub(super) fn long_date() -> String {
     local_date_text(system::user_locale().as_deref(), LONG_TEMPLATE).unwrap_or_default()
+}
+
+/// Day and month, abbreviated, as on a postmark.
+pub(crate) fn short_date() -> String {
+    local_date_text(system::user_locale().as_deref(), SHORT_TEMPLATE).unwrap_or_default()
 }
 
 fn local_date_text(locale: Option<&str>, template: &'static str) -> Option<String> {
