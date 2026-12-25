@@ -264,9 +264,8 @@ impl Workers {
 /// apartment (the dock keeps an MTA alive) is used as it is.
 fn run_in_worker_thread(action: Action) -> Result<()> {
     // SAFETY: Balanced below when it succeeded; a failed call needs no balance.
-    let initialized = unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
-    };
+    let initialized =
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok() };
     let outcome = action.run();
     if initialized {
         // SAFETY: Matches the successful initialization above.

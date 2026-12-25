@@ -1,7 +1,11 @@
 //! Opens programs, files and folders, with the right to come to the front, and
 //! shows them in the file manager.
 
-use std::{borrow::Cow, sync::OnceLock, time::{Duration, Instant}};
+use std::{
+    borrow::Cow,
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 use thiserror::Error;
 use windows::{
     Win32::{
