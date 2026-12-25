@@ -418,8 +418,21 @@ impl App {
             }
             None
         } else if windows.is_empty() {
+            // An app that keeps running in the notification area (WeChat and
+            // similar) has no tracked window, but its hidden main window is
+            // still there: ask it to bring that back instead of starting a
+            // new copy, which for WeChat opens a second login window. Showing
+            // the hidden window from outside would leave it blank, so the
+            // program is launched the way its own taskbar shortcut does.
+            let reopen = tracker::is_running(&id)
+                && tracker::tray_reopen_arguments(&id).is_some()
+                && !tracker::hidden_app_windows(&id).is_empty();
             self.start_bounce(id.clone(), None);
-            Some(Outside::Open(id))
+            Some(if reopen {
+                Outside::Reopen(id)
+            } else {
+                Outside::Open(id)
+            })
         } else if windows.len() > 1
             && self.config.click_shows_windows
             && screen == self.app_display()
