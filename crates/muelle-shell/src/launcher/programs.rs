@@ -163,8 +163,7 @@ fn weixin_process_count() -> usize {
                 .iter()
                 .position(|&unit| unit == 0)
                 .unwrap_or(entry.szExeFile.len());
-            if String::from_utf16_lossy(&entry.szExeFile[..len])
-                .eq_ignore_ascii_case("Weixin.exe")
+            if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case("Weixin.exe")
             {
                 count += 1;
             }
