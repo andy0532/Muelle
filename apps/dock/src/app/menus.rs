@@ -578,8 +578,26 @@ impl App {
         let t = text();
         let mut items = Vec::new();
         let mut jump = Vec::new();
+        // An app whose window was closed may still be open in the notification
+        // area: with a hidden main window or only as a running process.
+        let closed_to_tray = role == Role::App
+            && id != explorer_id()
+            && windows.is_empty()
+            && self.windows_of_on(id, None).is_empty();
+        let hidden = if closed_to_tray {
+            tracker::hidden_main_windows(id)
+        } else {
+            Vec::new()
+        };
+        let still_open = closed_to_tray
+            && (!hidden.is_empty() || self.roster.is_running(id) || tracker::is_running(id));
         let end_task = if role == Role::App && id != explorer_id() {
-            PreparedEndTask::capture(id, windows, &self.windows)
+            if windows.is_empty() {
+                PreparedEndTask::capture(id, &hidden, &self.windows)
+                    .or_else(|| PreparedEndTask::capture_processes(id, &self.windows))
+            } else {
+                PreparedEndTask::capture(id, windows, &self.windows)
+            }
         } else {
             None
         };
@@ -661,7 +679,7 @@ impl App {
                     items.push(MenuItem::action(CMD_RUN_AS_ADMIN, t.run_as_admin));
                     items.push(MenuItem::action(CMD_REVEAL, t.show_in_explorer));
                 }
-                if !windows.is_empty() {
+                if !windows.is_empty() || still_open {
                     items.push(MenuItem::Separator);
                     items.push(MenuItem::action(CMD_QUIT_APP, t.quit_app));
                     if id != explorer_id() {
@@ -972,8 +990,22 @@ impl App {
             CMD_RUN_AS_ADMIN => Some(Outside::OpenAsAdmin(id)),
             CMD_REVEAL => Some(Outside::Reveal(id)),
             CMD_QUIT_APP => {
-                launcher::close(&windows);
-                None
+                if windows.is_empty() {
+                    let mut targets = tracker::hidden_main_windows(&id);
+                    if targets.is_empty() {
+                        targets = self.windows_of_on(&id, None);
+                    }
+                    if targets.is_empty() {
+                        // Nothing is left to ask to close: end the background processes.
+                        end_task.map(Outside::EndTask)
+                    } else {
+                        launcher::close(&targets);
+                        None
+                    }
+                } else {
+                    launcher::close(&windows);
+                    None
+                }
             }
             CMD_END_TASK => end_task.map(Outside::EndTask),
             CMD_EMPTY_BIN => Some(Outside::EmptyBin),
