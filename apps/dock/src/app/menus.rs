@@ -47,6 +47,7 @@ pub(super) fn run_outside(outside: Outside) {
     };
     match outside {
         Outside::Open(id) => submit(ShellAction::Open { id }),
+        Outside::Reopen(id) => submit(ShellAction::Reopen { id }),
         Outside::OpenStart(Some(anchor)) => launcher::open_start_menu_from(anchor),
         Outside::OpenStart(None) => launcher::open_start_menu(),
         Outside::OpenRun => launcher::open_run(),
