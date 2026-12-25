@@ -46,7 +46,7 @@ const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
 mod fullscreen;
 mod hidden;
 
-pub use hidden::has_hidden_main_window;
+pub use hidden::{has_hidden_main_window, hidden_main_windows};
 
 pub use fullscreen::{
     display_is_fullscreen, foreground_is_fullscreen, foreground_is_lock_screen, is_launcher,
