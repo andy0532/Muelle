@@ -13,7 +13,7 @@ use windows::{
     core::BOOL,
 };
 
-use super::{is_program, normalize_id, process_image};
+use super::{class_name, is_program, normalize_id, process_image};
 
 /// Whether a hidden window of `app_id` means that the app is open. Windows
 /// itself runs in File Explorer's program, with or without its windows.
@@ -40,6 +40,7 @@ fn is_main_window(titled: bool, owned: bool, style: u32, ex_style: u32) -> bool 
 fn is_hidden_main_window(hwnd: HWND) -> bool {
     // SAFETY: Read-only queries on a top-level window handle.
     is_hidden(hwnd)
+        && is_app_window_class(&class_name(hwnd))
         && unsafe {
             is_main_window(
                 GetWindowTextLengthW(hwnd) != 0,
@@ -48,6 +49,19 @@ fn is_hidden_main_window(hwnd: HWND) -> bool {
                 GetWindowLongW(hwnd, GWL_EXSTYLE) as u32,
             )
         }
+}
+
+/// Whether `class` can be an app's own window: message-only, tray, hook,
+/// input method and notification helper windows are never the main window,
+/// even when they carry a title and a caption style.
+fn is_app_window_class(class: &str) -> bool {
+    let class = class.to_ascii_lowercase();
+    class != "ime"
+        && class != "msctfime ui"
+        && !(class.contains("messagewindow")
+            || class.contains("tray")
+            || class.contains("hook")
+            || class.contains("notify"))
 }
 
 fn search_hidden_main_windows(app_id: &str, first_only: bool) -> Vec<isize> {
@@ -155,6 +169,18 @@ mod tests {
         assert!(!keeps_app_open(&explorer));
         assert!(!keeps_app_open("shell:AppsFolder\\App_1!App"));
         assert!(keeps_app_open("c:\\apps\\weixin.exe"));
+    }
+
+    #[test]
+    fn message_tray_and_hook_windows_are_not_app_windows() {
+        assert!(is_app_window_class("Qt51514QWindowIcon"));
+        assert!(is_app_window_class("Static"));
+        assert!(!is_app_window_class("Qt51514WxTrayIconMessageWindowClass"));
+        assert!(!is_app_window_class("Chrome_SystemMessageWindow"));
+        assert!(!is_app_window_class("iFLY_notify_window"));
+        assert!(!is_app_window_class("GDI+ Hook Window Class"));
+        assert!(!is_app_window_class("MSCTFIME UI"));
+        assert!(!is_app_window_class("IME"));
     }
 
     #[test]
