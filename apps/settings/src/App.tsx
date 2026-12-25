@@ -995,7 +995,7 @@ export function App() {
                 <SubRow label={t.menuBarIslandAiNotices} hint={t.menuBarIslandAiNoticesHint} open={config.dockUsage ?? false}>
                   <Toggle
                     label={t.menuBarIslandAiNotices}
-                    checked={config.menuBarIslandAiNotices ?? false}
+                    checked={config.menuBarIslandAiNotices ?? true}
                     onChange={(menuBarIslandAiNotices) => update({ menuBarIslandAiNotices })}
                   />
                 </SubRow>
@@ -1339,7 +1339,7 @@ export function App() {
                 <SubRow label={t.menuBarIslandAiNotices} hint={t.menuBarIslandAiNoticesHint} open={config.menuBar}>
                   <Toggle
                     label={t.menuBarIslandAiNotices}
-                    checked={config.menuBarIslandAiNotices ?? false}
+                    checked={config.menuBarIslandAiNotices ?? true}
                     onChange={(menuBarIslandAiNotices) => update({ menuBarIslandAiNotices })}
                   />
                 </SubRow>

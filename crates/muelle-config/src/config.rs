@@ -694,7 +694,7 @@ impl Default for Config {
             menu_bar_island_merged: false,
             menu_bar_island_cover_tint: false,
             menu_bar_island_dark_popups: true,
-            menu_bar_island_ai_notices: false,
+            menu_bar_island_ai_notices: true,
             menu_bar_shelf: false,
             menu_bar_clock_target: None,
             menu_bar_circle: true,
