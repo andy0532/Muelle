@@ -185,6 +185,18 @@ pub(super) fn save_pinned_folders(config: &Config) {
     }
 }
 
+/// Persists only the order of the menu bar's tray icons.
+pub(super) fn save_tray_order(config: &Config) {
+    let order = config.menu_bar_tray_order.iter().cloned();
+    let patch = serde_json::Map::from_iter([(
+        "menuBarTrayOrder".to_owned(),
+        serde_json::Value::from_iter(order),
+    )]);
+    if let Err(error) = muelle_config::update_preferences(&muelle_config::default_path(), patch) {
+        muelle_shell::log::line(&format!("orden de la bandeja: {error:#}"));
+    }
+}
+
 pub(super) fn fixed_item_preference(role: Role) -> Option<&'static str> {
     match role {
         Role::Start => Some("showStart"),
@@ -454,7 +466,8 @@ impl App {
             bar.set_clock_target(self.config.menu_bar_clock_target.as_deref());
             let quotes = crate::quote::Quotes::in_menu_bar(&self.config);
             let applied = bar
-                .set_auto_hide(self.config.menu_bar_auto_hide)
+                .set_tray_order(&self.gfx, &self.config.tray_order())
+                .and_then(|()| bar.set_auto_hide(self.config.menu_bar_auto_hide))
                 .and_then(|()| bar.set_smart_hide(self.config.menu_bar_smart_hide))
                 .and_then(|()| bar.set_usage_monitor(&self.gfx, bar_usage))
                 .and_then(|()| bar.set_media_watch(&self.gfx, bar_media))

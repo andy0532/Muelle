@@ -623,6 +623,15 @@ fn dock_clock_is_off_and_cards_keep_their_dragged_order() {
 }
 
 #[test]
+fn the_tray_order_keeps_64_bit_ids_and_drops_what_is_not_one() {
+    let read = |json: &str| serde_json::from_str::<Config>(json).unwrap_or_default();
+    assert!(read("{}").tray_order().is_empty());
+    let odd = read(r#"{"menuBarTrayOrder":["18446744073709551615","x","7","7"]}"#).sanitized();
+    assert_eq!(odd.tray_order(), [u64::MAX, 7]);
+    assert_eq!(odd.menu_bar_tray_order, ["18446744073709551615", "7"]);
+}
+
+#[test]
 fn dock_music_is_opt_in_auto_hides_when_idle_and_keeps_dragged_order() {
     use DockWidget::{Clock, Media, Weather};
     let read = |json: &str| serde_json::from_str::<Config>(json).unwrap_or_default();

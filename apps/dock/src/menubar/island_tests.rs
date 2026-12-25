@@ -2259,6 +2259,68 @@ fn a_track_between_videos_stays_shown_only_for_the_gap() {
 }
 
 #[test]
+#[ignore = "Hidden menu bar window; drags blank tray icons without the pointer"]
+fn native_tray_icons_follow_a_drag_and_go_back_if_it_is_cancelled() -> Result<()> {
+    use windows::Win32::System::WinRT::{
+        CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
+        DispatcherQueueOptions,
+    };
+    let _queue = unsafe {
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_STA,
+        })?
+    };
+    let gfx = Gfx::new()?;
+    let mut bar = MenuBar::create(&gfx, false, false, MenuBarWidgets::default())?;
+    bar.set_visible(false)?;
+    bar.tray = None;
+    let show = |bar: &mut MenuBar| -> Result<Vec<(u64, f32)>> {
+        let mut look = bar.look.clone().unwrap_or_else(|| unreachable!());
+        look.tray = tray::Snapshot::fixture(&[1, 2, 3]).arranged(&bar.tray_order);
+        bar.apply_look(&gfx, look)?;
+        let mut icons: Vec<_> = bar
+            .zones
+            .iter()
+            .filter_map(|(left, right, action)| match action {
+                Action::TrayIcon(id) => Some((*id, (left + right) / 2.0)),
+                _ => None,
+            })
+            .collect();
+        icons.sort_by(|a, b| a.1.total_cmp(&b.1));
+        Ok(icons)
+    };
+    let ids = |icons: &[(u64, f32)]| icons.iter().map(|(id, _)| *id).collect::<Vec<_>>();
+    let icons = show(&mut bar)?;
+    assert_eq!(ids(&icons), [1, 2, 3]);
+    let (first, last) = (icons[0].1, icons[2].1);
+
+    // A press that hardly moves is a click.
+    bar.press_tray(first, 5.0);
+    assert!(!bar.drag_tray(first + 1.0, true));
+    assert!(!bar.release_tray(true) && bar.tray_order.is_empty());
+
+    // Cancelled: back to Windows' order.
+    bar.press_tray(first, 5.0);
+    assert!(bar.drag_tray(last + 2.0, true));
+    assert_eq!(ids(&show(&mut bar)?), [2, 3, 1]);
+    assert!(bar.release_tray(false));
+    assert_eq!(ids(&show(&mut bar)?), [1, 2, 3]);
+
+    // Dropped, from right to left, and only then handed over to be saved.
+    bar.press_tray(last, 5.0);
+    assert!(bar.drag_tray(first - 2.0, true));
+    let window = bar.window().0 as isize;
+    assert_eq!(bar.share_tray_order(&gfx, window)?, None);
+    assert!(bar.release_tray(true));
+    assert_eq!(bar.share_tray_order(&gfx, window)?, Some(vec![3, 1, 2]));
+    assert_eq!(bar.share_tray_order(&gfx, window)?, None);
+    assert_eq!(ids(&show(&mut bar)?), [3, 1, 2]);
+    Ok(())
+}
+
+#[test]
 #[ignore = "Hidden compositor fixture; exercises island hover-expand without clicking"]
 fn hover_expand_arms_only_when_enabled_and_opens_when_pointer_stays_on_trigger() -> Result<()> {
     use windows::Win32::System::WinRT::{
@@ -2289,6 +2351,16 @@ fn hover_expand_arms_only_when_enabled_and_opens_when_pointer_stays_on_trigger()
         bounds: (860.0, 0.0, 1060.0, 28.0),
         action: IslandAction::Toggle(Island::Music),
     }];
+
+    // A copy draws its own music list and search, not the primary bar's.
+    let mut look = bar.look.clone().unwrap_or_else(|| unreachable!());
+    bar.library_open = true;
+    bar.library_search.insert("abc");
+    bar.library_search_focused = true;
+    bar.keep_own(&mut look);
+    assert!(look.library_open && look.library_search_focused);
+    assert_eq!(look.library_search.text(), "abc");
+    bar.library_open = false;
 
     // Disabled by default: hovering over the trigger does not arm expansion.
     bar.pointer_moved(&gfx, 960.0, 14.0)?;

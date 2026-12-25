@@ -426,9 +426,7 @@ impl MenuBar {
         self.release_volume(None)?;
         self.release_library_scroll(gfx, None)?;
         self.library_search_focused = true;
-        if self.mirror.is_none() {
-            self.focus_music();
-        }
+        self.focus_music();
         let now = Instant::now();
         let double_click = self.last_search_click.is_some_and(|(at, prev_x)| {
             now.saturating_duration_since(at) <= Duration::from_millis(450)

@@ -5,6 +5,8 @@
 mod fixture;
 #[path = "tray/native.rs"]
 mod native;
+#[path = "tray/order.rs"]
+pub mod order;
 #[path = "tray/registry.rs"]
 mod registry;
 pub fn registry_path() -> windows::core::PCWSTR {
@@ -43,7 +45,11 @@ impl Snapshot {
 }
 impl PartialEq for Snapshot {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0) || (self.0.is_empty() && other.0.is_empty())
+        Arc::ptr_eq(&self.0, &other.0)
+            || (self.0.len() == other.0.len()
+                && self.0.iter().zip(other.0.iter()).all(|(a, b)| {
+                    a.id == b.id && a.name == b.name && Arc::ptr_eq(&a.image, &b.image)
+                }))
     }
 }
 

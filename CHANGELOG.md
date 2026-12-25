@@ -24,6 +24,22 @@ copia la sección de la versión que se publica a la release de GitHub.
 - The notification bell, in the menu bar and in the Dock's status card, is
   crossed out while Windows is on do not disturb or has notifications off. On
   Windows 10 only the latter shows. Suggested by @PaulCopet (#225).
+- You can type in the music search, and use the other popups' keys, with Quick
+  Settings or another Windows panel open: the panel closes and the popup gets
+  the keyboard. The weather panel now opens and menus stay open there too.
+- The music list opens and its search takes the keyboard in the menu bar of
+  every display, not only the primary one.
+- App icons have smooth edges in Launchpad, the search and the Dock: those of
+  web apps, shortcuts and many programs showed a bright, jagged outline
+  (#327).
+- Drag a tray icon along the menu bar to reorder them. The order is the same on
+  every display and stays after a restart, and an app you close comes back to
+  its place. Windows' own order does not change (#329).
+- A right click on the menu bar's hidden icons arrow opens Windows' taskbar
+  settings, where you choose which icons stay visible (#329).
+- The Dock's clock is easier to read on a side Dock: the date and the AM/PM
+  marker are nearly as large as the time, in the same space. Text on the clock
+  and weather cards is sharper on every Dock (#331).
 - Settings is easier to scan: colored icons for what the search finds and
   where it looks, names that no longer break in two, one color for every
   switch, and the island's options lined up as a plain list.
@@ -46,6 +62,24 @@ copia la sección de la versión que se publica a la release de GitHub.
   del Dock, aparece tachada mientras Windows está en «No molestar» o tiene las
   notificaciones apagadas. En Windows 10 solo se ve lo segundo. Idea de
   @PaulCopet (#225).
+- Se puede escribir en el buscador de música, y usar las teclas de los demás
+  paneles de Muelle, con Configuración rápida u otro panel de Windows abierto:
+  ese panel se cierra y el de Muelle recibe el teclado. Ahí también se abre ya
+  el panel del tiempo y los menús no se cierran solos.
+- La lista de música se abre y su buscador recibe el teclado en la barra
+  superior de todas las pantallas, no solo en la principal.
+- Los iconos tienen el contorno suave en Launchpad, la búsqueda y el Dock: los
+  de aplicaciones web, accesos directos y muchos programas mostraban un borde
+  claro y dentado (#327).
+- Arrastra un icono de la bandeja por la barra superior para reordenarlos. El
+  orden es el mismo en todas las pantallas y se conserva al reiniciar, y una
+  app que cierras vuelve a su sitio. El orden de Windows no cambia (#329).
+- El clic derecho en la flecha de iconos ocultos de la barra superior abre los
+  ajustes de la barra de tareas de Windows, donde eliges qué iconos quedan a
+  la vista (#329).
+- El reloj del Dock se lee mejor en un Dock lateral: la fecha y el «a. m./p. m.»
+  son casi tan grandes como la hora, en el mismo espacio. El texto de las
+  tarjetas del reloj y del clima es más nítido en cualquier Dock (#331).
 - Ajustes se lee mejor: iconos de color para lo que encuentra la búsqueda y
   dónde busca, nombres que ya no se parten en dos, un solo color para todos
   los interruptores y las opciones de la isla alineadas como una lista.

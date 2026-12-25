@@ -400,6 +400,7 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                 MirrorEvent::Context(x, y) => context = Some((x, y)),
                 MirrorEvent::Press(x, y) => {
                     bar.press_shelf(x, y);
+                    bar.press_tray(x, y);
                     if !bar.press_progress(&gfx, x, y)?
                         && !bar.press_library_search(&gfx, x, y)?
                         && !bar.press_library_scroll(&gfx, x, y)?
@@ -408,6 +409,7 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                     }
                 }
                 MirrorEvent::Release(x, y) => {
+                    let tray = bar.release_tray(true);
                     let seek = bar.release_progress(Some(x));
                     let search = bar.release_library_search(&gfx, Some(x))?;
                     let library = bar.release_library_scroll(&gfx, Some(y))?;
@@ -415,11 +417,12 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                     if seek {
                         bar.progress_tick(&gfx)?;
                     }
-                    if !seek && !search && !library && !volume {
+                    if !tray && !seek && !search && !library && !volume {
                         click = Some((x, y));
                     }
                 }
                 MirrorEvent::CaptureLost => {
+                    bar.release_tray(false);
                     bar.release_progress(None);
                     bar.release_library_search(&gfx, None)?;
                     bar.release_library_scroll(&gfx, None)?;
@@ -439,9 +442,13 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                 MirrorEvent::VolumeFlush => bar.flush_volume()?,
                 MirrorEvent::ProgressTick => bar.progress_tick(&gfx)?,
                 MirrorEvent::Dismiss => bar.dismiss_island(&gfx)?,
+                MirrorEvent::Key(key, repeated) => bar.music_key(&gfx, key, repeated)?,
+                MirrorEvent::Char(unit) => bar.music_char(&gfx, unit)?,
+                MirrorEvent::FocusLost => bar.music_focus_lost(&gfx)?,
             }
             Ok(())
         })?;
+        sync_tray_order(app, hwnd.0 as isize)?;
         if let Some((x, y)) = context {
             return context_menu_bar(app, hwnd.0 as isize, x, y);
         }
@@ -457,6 +464,7 @@ pub fn menu_bar_slider_press(x: f32, y: f32) {
     with_app("volumen", |app| {
         if let Some(bar) = &mut app.menubar {
             bar.press_shelf(x, y);
+            bar.press_tray(x, y);
         }
         if let Some(bar) = &mut app.menubar
             && !bar.press_progress(&app.gfx, x, y)?
@@ -479,6 +487,8 @@ pub fn menu_bar_scrolled(point: POINT, delta: i16) -> bool {
 pub fn menu_bar_slider_release(point: Option<(f32, f32)>) -> bool {
     with_app_value("control multimedia", |app| match &mut app.menubar {
         Some(bar) => {
+            let window = bar.window().0 as isize;
+            let tray = bar.release_tray(point.is_some());
             let seek = bar.release_progress(point.map(|point| point.0));
             let search = bar.release_library_search(&app.gfx, point.map(|point| point.0))?;
             let library = bar.release_library_scroll(&app.gfx, point.map(|point| point.1))?;
@@ -486,7 +496,8 @@ pub fn menu_bar_slider_release(point: Option<(f32, f32)>) -> bool {
             if seek {
                 bar.progress_tick(&app.gfx)?;
             }
-            Ok(seek || search || library || volume)
+            sync_tray_order(app, window)?;
+            Ok(tray || seek || search || library || volume)
         }
         None => Ok(false),
     })
@@ -783,7 +794,11 @@ pub fn menu_bar_check_pointer() {
             Ok(())
         } else {
             match &mut app.menubar {
-                Some(bar) => bar.check_pointer(&app.gfx),
+                Some(bar) => {
+                    let window = bar.window().0 as isize;
+                    bar.check_pointer(&app.gfx)?;
+                    sync_tray_order(app, window)
+                }
                 None => Ok(()),
             }
         }
@@ -815,9 +830,28 @@ pub fn menu_bar_finish_window_shrink() {
 
 pub fn menu_bar_pointer_moved(x: f32, y: f32) {
     with_app("barra superior", |app| match &mut app.menubar {
-        Some(bar) => bar.pointer_moved(&app.gfx, x, y),
+        Some(bar) => {
+            let window = bar.window().0 as isize;
+            bar.pointer_moved(&app.gfx, x, y)?;
+            sync_tray_order(app, window)
+        }
         None => Ok(()),
     });
+}
+
+/// After the pointer moved on the bar `window`: shows on every display the
+/// order a drag left the tray icons in, and saves it once the drag is over.
+fn sync_tray_order(app: &mut App, window: isize) -> Result<()> {
+    let Some(bar) = &mut app.menubar else {
+        return Ok(());
+    };
+    if let Some(order) = bar.share_tray_order(&app.gfx, window)?
+        && order != app.config.tray_order()
+    {
+        app.config.menu_bar_tray_order = order.iter().map(u64::to_string).collect();
+        super::preferences::save_tray_order(&app.config);
+    }
+    Ok(())
 }
 
 pub fn menu_bar_island_hover_tick() {

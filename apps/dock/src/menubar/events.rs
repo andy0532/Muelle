@@ -24,7 +24,7 @@ use crate::{
     gfx::Gfx,
     mascot,
     media::{self, Control as MediaControl, Track},
-    strings, tray,
+    strings,
     usage::{ActiveProviders, Monitor as UsageMonitor, Snapshot},
 };
 
@@ -239,26 +239,31 @@ impl MenuBar {
             return Ok(());
         }
         if let Some(mut look) = self.look.clone() {
-            look.tray = self
-                .tray
-                .as_ref()
-                .map_or_else(tray::Snapshot::default, tray::Watch::snapshot);
+            look.tray = self.tray_snapshot();
             self.apply_look(gfx, look)?;
         }
         Ok(())
     }
 
     pub fn tray_context(&self, x: f32, y: f32) {
-        if y < 0.0 || y >= HEIGHT * self.look.as_ref().map_or(1.0, |look| look.scale) {
-            return;
-        }
-        if let Some((_, _, Action::TrayIcon(id))) = self
-            .zones
-            .iter()
-            .find(|(left, right, _)| x >= *left && x < *right)
-            && let Some(tray) = &self.tray
-        {
-            tray.invoke(*id, true);
+        match self.tray_action_at(x, y) {
+            Some(Action::TrayIcon(id)) => {
+                if let Some(tray) = &self.tray {
+                    tray.invoke(id, true);
+                }
+            }
+            // Where Windows chooses which icons stay out of the hidden ones.
+            Some(Action::HiddenIcons) => {
+                let _ = launcher::open_from(
+                    "ms-settings:taskbar",
+                    launcher::Origin {
+                        hwnd: self.hwnd.0 as isize,
+                        x: self.bounds.left + x as i32,
+                        y: self.bounds.bottom,
+                    },
+                );
+            }
+            _ => {}
         }
     }
 
@@ -400,8 +405,7 @@ impl MenuBar {
                     | IslandAction::ToggleLibrary
                     | IslandAction::FocusSearch
                     | IslandAction::ClearSearch
-            ) && self.mirror.is_none()
-            {
+            ) {
                 self.focus_music();
             }
             return Ok(());
@@ -683,10 +687,7 @@ impl MenuBar {
         if let Some(mirror) = &self.mirror {
             return match mirror.source.clone() {
                 Some(mut look) => {
-                    look.panel = self.panel;
-                    // And its own pressed button.
-                    look.held = self.held;
-                    look.shelf_dropping = self.shelf_dropping;
+                    self.keep_own(&mut look);
                     self.apply_look(gfx, look)
                 }
                 None => Ok(()),
@@ -724,10 +725,7 @@ impl MenuBar {
         let shown = self.visible && (!self.auto_hide || self.revealed);
         self.sync_input_timer(shown, input.is_some());
         let look = Look {
-            tray: self
-                .tray
-                .as_ref()
-                .map_or_else(tray::Snapshot::default, tray::Watch::snapshot),
+            tray: self.tray_snapshot(),
             accessories: self
                 .accessories
                 .as_ref()

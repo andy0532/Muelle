@@ -31,6 +31,7 @@ mod render;
 pub(crate) mod shelf_panel;
 mod status_menu;
 mod status_tip;
+mod tray_drag;
 mod usage_capsules;
 mod visibility;
 mod window;
@@ -1050,6 +1051,12 @@ pub struct MenuBar {
     shelf_span: Span,
     /// The file of the shelf the button went down on, and where.
     shelf_press: Option<(u64, f32, f32)>,
+    /// The user's order of the tray icons, by their Windows id.
+    tray_order: Vec<u64>,
+    tray_drag: Option<tray_drag::TrayDrag>,
+    /// A drag changed `tray_order`, or ended, and the other displays and the
+    /// configuration do not know yet.
+    tray_moved: bool,
     /// A drag over the window carries files to keep (`shelf_accepts`), and
     /// the shelf is open as the place to drop them (`shelf_dropping`).
     shelf_accepts: bool,
@@ -1143,6 +1150,10 @@ pub enum MirrorEvent {
     VolumeFlush,
     ProgressTick,
     Dismiss,
+    /// A key for its music popup, and whether it is a repetition.
+    Key(u16, bool),
+    Char(u16),
+    FocusLost,
     /// The secondary display's DPI changed; refresh this copy at its new scale.
     DpiChanged,
 }

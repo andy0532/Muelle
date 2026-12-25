@@ -440,18 +440,33 @@ fn premultiply(bgra: &mut [u8]) {
 
 fn read_pixels(bitmap: &OwnedBitmap) -> Option<IconImage> {
     let (width, height, mut bgra) = read_bits(bitmap)?;
-    // Legacy icons without an alpha channel have an alpha value of 0 for every pixel.
-    if bgra.as_chunks::<4>().0.iter().all(|px| px[3] == 0) {
-        bgra.as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .for_each(|px| px[3] = 255);
-    }
+    normalize_alpha(&mut bgra);
     Some(IconImage {
         width,
         height,
         bgra,
     })
+}
+
+/// Makes the pixels of a shell bitmap premultiplied. The shell gives some
+/// that way (Store apps) and others with straight alpha (icons of programs,
+/// shortcuts and web apps), and does not say which. Drawn as they came, the
+/// straight ones had a bright, jagged edge (issue #327).
+fn normalize_alpha(bgra: &mut [u8]) {
+    let pixels = bgra.as_chunks::<4>().0;
+    // Legacy icons without an alpha channel have an alpha value of 0 for every pixel.
+    if pixels.iter().all(|px| px[3] == 0) {
+        bgra.as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .for_each(|px| px[3] = 255);
+    // A premultiplied color never exceeds its alpha.
+    } else if pixels
+        .iter()
+        .any(|px| px[..3].iter().any(|&channel| channel > px[3]))
+    {
+        premultiply(bgra);
+    }
 }
 
 /// The bitmap's pixels as 32-bit BGRA, rows from top to bottom.
@@ -720,6 +735,22 @@ mod tests {
         let mut bgra = [200, 100, 50, 128, 10, 20, 30, 255, 90, 90, 90, 0];
         premultiply(&mut bgra);
         assert_eq!(bgra, [100, 50, 25, 128, 10, 20, 30, 255, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn shell_bitmaps_end_up_premultiplied_whichever_way_they_come() {
+        // Straight: a white edge pixel at half opacity.
+        let mut straight = [255, 255, 255, 128, 10, 20, 30, 255];
+        normalize_alpha(&mut straight);
+        assert_eq!(straight, [128, 128, 128, 128, 10, 20, 30, 255]);
+        // Already premultiplied: the same edge is not darkened again.
+        let mut ready = straight;
+        normalize_alpha(&mut ready);
+        assert_eq!(ready, straight);
+        // No alpha channel at all: opaque.
+        let mut legacy = [10, 20, 30, 0, 255, 255, 255, 0];
+        normalize_alpha(&mut legacy);
+        assert_eq!(legacy, [10, 20, 30, 255, 255, 255, 255, 255]);
     }
 
     #[test]

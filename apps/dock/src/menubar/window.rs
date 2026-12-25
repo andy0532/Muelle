@@ -104,8 +104,7 @@ pub(super) fn hit_test(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
 pub(super) static ISLAND_HOOK_WINDOW: AtomicIsize = AtomicIsize::new(0);
 
 /// The window of a copy of the bar on another display: the bar's gestures,
-/// popups and hiding, as on the primary bar. No keyboard: the music popup's
-/// Space shortcut is the primary bar's.
+/// popups, hiding and music keys, as on the primary bar.
 pub(super) unsafe extern "system" fn mirror_proc(
     hwnd: HWND,
     msg: u32,
@@ -119,6 +118,16 @@ pub(super) unsafe extern "system" fn mirror_proc(
         // never let `DefWindowProcW` run GDI background erasure on resize.
         WM_ERASEBKGND => return LRESULT(1),
         WM_CLOSE => MirrorEvent::Dismiss,
+        WM_KEYDOWN => MirrorEvent::Key(w.0 as u16, l.0 as usize & (1 << 30) != 0),
+        WM_CHAR => MirrorEvent::Char(w.0 as u16),
+        // As on the primary bar: look again once the focus has settled.
+        WM_ACTIVATE if w.0 & 0xffff == 0 => {
+            unsafe {
+                let _ = PostMessageW(Some(hwnd), MUSIC_FOCUS_LOST, WPARAM(0), LPARAM(0));
+            }
+            return LRESULT(0);
+        }
+        MUSIC_FOCUS_LOST => MirrorEvent::FocusLost,
         WM_LBUTTONDOWN => {
             launcher::note_menu_bar_press();
             let (x, y) = at();

@@ -1,6 +1,8 @@
 mod flyouts;
+mod focus;
 mod overflow;
 mod panels;
+pub use focus::{PanelFocus, take_focus_from_panel};
 pub use panels::{Origin, Side, StartAnchor, follow_panel};
 
 use std::{

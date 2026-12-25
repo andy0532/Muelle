@@ -287,6 +287,10 @@ pub struct Config {
     /// The order of the cards at the Dock's end, as dragged there. See
     /// `Config::dock_widgets`.
     pub dock_widget_order: Vec<DockWidget>,
+    /// The menu bar's tray icons as dragged there, by their Windows id. Text,
+    /// because they are 64-bit numbers that JavaScript would round. Empty:
+    /// Windows' own order. See `Config::tray_order`.
+    pub menu_bar_tray_order: Vec<String>,
     /// Display preference only: provider data and caches always remain Celsius.
     pub weather_temperature_unit: WeatherTemperatureUnit,
     /// A coarse Windows fix obtained by Settings with foreground consent.
@@ -446,9 +450,22 @@ impl Config {
         self.auto_hide || self.smart_hide
     }
 
+    /// `menu_bar_tray_order` as numbers, without what is not one or is repeated.
+    pub fn tray_order(&self) -> Vec<u64> {
+        let mut order = Vec::new();
+        for id in self.menu_bar_tray_order.iter().flat_map(|id| id.parse()) {
+            if !order.contains(&id) {
+                order.push(id);
+            }
+        }
+        order
+    }
+
     /// Brings out-of-range values (a hand-edited file) back into range.
     #[must_use]
     pub fn sanitized(mut self) -> Self {
+        let order = self.tray_order();
+        self.menu_bar_tray_order = order.iter().map(u64::to_string).collect();
         self.icon_size = self.icon_size.clamp(ICON_SIZE_RANGE.0, ICON_SIZE_RANGE.1);
         self.icon_tile_scale = self
             .icon_tile_scale
@@ -697,6 +714,7 @@ impl Default for Config {
             dock_quote: false,
             dock_status: false,
             dock_widget_order: DockWidget::ALL.to_vec(),
+            menu_bar_tray_order: Vec::new(),
             weather_temperature_unit: WeatherTemperatureUnit::Celsius,
             weather_location: None,
             weather_auto_city: None,

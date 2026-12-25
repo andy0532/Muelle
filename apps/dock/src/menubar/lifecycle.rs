@@ -248,6 +248,9 @@ impl MenuBar {
             usage_span: Span::default(),
             shelf_span: Span::default(),
             shelf_press: None,
+            tray_order: Vec::new(),
+            tray_drag: None,
+            tray_moved: false,
             shelf_accepts: false,
             shelf_dropping: false,
             // Every bar takes files, the copies on other displays too.
@@ -328,10 +331,10 @@ impl MenuBar {
     pub fn set_app_name(&mut self, gfx: &Gfx, name: &str) -> Result<()> {
         // The transient music popup is keyboard-active, not a new document
         // app. Keep the app name that was shown when the user opened it.
-        if self
-            .keyboard
-            .as_ref()
-            .is_some_and(keyboard::MusicKeyboard::owns_focus)
+        if std::iter::once(&*self)
+            .chain(&self.mirrors)
+            .filter_map(|bar| bar.keyboard.as_ref())
+            .any(keyboard::MusicKeyboard::owns_focus)
         {
             return Ok(());
         }
@@ -500,6 +503,7 @@ impl MenuBar {
             let mut bar = Self::create_mirror(gfx, display, self.hide_setting, self.widgets)?;
             bar.set_smart_hide(self.smart)?;
             bar.set_clock_target(self.clock_target.as_deref());
+            bar.tray_order.clone_from(&self.tray_order);
             bar.visible = self.visible;
             bar.picture.clone_from(&self.picture);
             self.mirrors.push(bar);
@@ -571,9 +575,22 @@ impl MenuBar {
             .collect()
     }
 
+    /// What a copy shows of its own in the primary bar's `look`: its popup, if
+    /// open there, its pressed button and what is typed in its music search.
+    pub(super) fn keep_own(&self, look: &mut Look) {
+        look.panel = self.panel;
+        look.held = self.held;
+        // Files are dragged over one display's bar at a time.
+        look.shelf_dropping = self.shelf_dropping;
+        look.library_open = self.library_open;
+        look.library_search = self.library_search.clone();
+        look.library_search_focused = self.library_search_focused;
+        look.library_selected = self.library_selected;
+    }
+
     /// Draws the primary bar's `look` on this copy's display.
     pub(super) fn follow(&mut self, gfx: &Gfx, primary: &Look, active: Option<RECT>) -> Result<()> {
-        let Some(mirror) = &mut self.mirror else {
+        let Some(mirror) = &self.mirror else {
             return Ok(());
         };
         let display = mirror.display;
@@ -589,11 +606,7 @@ impl MenuBar {
         // The window under the primary bar says nothing about this display.
         look.tint = None;
         look.light = crate::appearance::menu_bar().light;
-        // Its own popup, if open there, and its own pressed button.
-        look.panel = self.panel;
-        look.held = self.held;
-        // Files are dragged over one display's bar at a time.
-        look.shelf_dropping = self.shelf_dropping;
+        self.keep_own(&mut look);
         look.picture = self.picture.as_ref().map(|(file, _)| file.clone());
         look.dim_app = active.is_some_and(|active| active != display);
         // Only the primary bar shows the notices.
@@ -601,7 +614,9 @@ impl MenuBar {
         if look.panel == Some(Island::Notice) {
             look.panel = None;
         }
-        mirror.source = Some(look.clone());
+        if let Some(mirror) = &mut self.mirror {
+            mirror.source = Some(look.clone());
+        }
         // Whether there is a volume to slide, as on the primary bar.
         self.status = look.status;
         self.apply_look(gfx, look)

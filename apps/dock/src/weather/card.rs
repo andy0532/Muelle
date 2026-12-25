@@ -296,7 +296,8 @@ pub(crate) fn label(
     let sprite = gfx.compositor.CreateSpriteVisual()?;
     sprite.SetBrush(&brush.brush)?;
     sprite.SetSize(Vector2::new(brush.width, brush.height))?;
-    sprite.SetOffset(Vector3::new(x, y, 0.0))?;
+    // On whole pixels: between two, the compositor blurs the letters.
+    sprite.SetOffset(Vector3::new(x.round(), y.round(), 0.0))?;
     sprite.SetOpacity(opacity)?;
     root.Children()?.InsertAtTop(&sprite)?;
     Ok(())

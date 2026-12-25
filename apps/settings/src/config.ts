@@ -226,6 +226,8 @@ export interface Config {
   dockQuote?: boolean;
   /** The cards' order, as dragged in the Dock. */
   dockWidgetOrder?: string[];
+  /** The menu bar's tray icons, as dragged there. */
+  menuBarTrayOrder?: string[];
   weatherTemperatureUnit?: WeatherTemperatureUnit;
   weatherLocation?: WeatherLocation | null;
   weatherAutoCity?: WeatherCity | null;
