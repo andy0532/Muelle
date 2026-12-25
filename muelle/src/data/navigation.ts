@@ -14,6 +14,7 @@ export const footerGroups = [
     title: "Product",
     links: [
       { label: "The Dock", href: "/#dock", external: false },
+      { label: "Dock cards", href: "/#cards", external: false },
       { label: "All features", href: "/features", external: false },
       { label: "Compare docks", href: "/compare", external: false },
       { label: "Make Windows look like macOS", href: "/make-windows-11-look-like-mac", external: false },

@@ -51,6 +51,7 @@ const looks: Record<string, { glyph: Glyph; tint: Tint }> = {
   "/#customize": { glyph: "gear", tint: "graphite" },
   "/#faq": { glyph: "question", tint: "indigo" },
   "/about": { glyph: "info", tint: "green" },
+  "/#cards": { glyph: "grid", tint: "launchpad" },
   "/#ai-usage": { glyph: "sparkle", tint: "violet" },
   "/download": { glyph: "download", tint: "blue" },
   "/make-windows-11-look-like-mac": { glyph: "document", tint: "indigo" },

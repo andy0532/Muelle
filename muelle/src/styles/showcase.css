@@ -39,6 +39,7 @@
   margin: 22px auto 0;
   font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
   line-height: 1.5;
+  text-wrap: balance;
   color: var(--color-mute);
 }
 

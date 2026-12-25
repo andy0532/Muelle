@@ -59,9 +59,11 @@ Unlike legacy docks or closed-source paid tools, Muelle is written from scratch 
 
 ### Folder Stacks, Weather, Clock & Mascots
 - Pin any folder to the Dock and open it as a fan/grid/list stack with drag-and-drop support.
-- Optional Dock weather pill (Open-Meteo with MET Norway fallback) and Dock clock widget.
+- Eight optional live Dock cards, with or without the menu bar: clock, weather (Open-Meteo with MET Norway fallback), media player, AI usage, system monitor, system status, file shelf, and your own phrases. Drag to reorder them.
 - Optional event-driven pixel-art desktop mascots (Santa, Crab, Cat, Fox, Capybara, Mochi, Girl) that react to power events and AI quota resets.
-- Settings UI available in 8+ languages.
+- Daily postcard: once a day the mascot brings one from a trip, kept in an album.
+- Focus sessions of 25 or 50 minutes, with a break after them.
+- Settings UI available in 14 languages.
 
 ## 4. Comparison: Muelle vs Other macOS Docks for Windows
 
