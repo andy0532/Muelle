@@ -66,26 +66,43 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
 /// the app's tray icon does. Falls back to [`open`] for apps without a
 /// way to ask, or when the window cannot be shown at all.
 pub fn reopen(id: &str) -> Result<(), LaunchError> {
+    let started = Instant::now();
     let Some(arguments) = crate::tracker::tray_reopen_arguments(id) else {
+        crate::log::line(&format!("reabrir {id}: sin argumentos de bandeja"));
         return open(id);
     };
     let hidden = crate::tracker::hidden_main_windows(id);
+    crate::log::line(&format!("reabrir {id}: ocultas={hidden:?} argumentos={arguments}"));
     // Nothing hidden: a normal launch is all there is to do.
     if hidden.is_empty() {
         return open(id);
     }
     let outcome = shell_execute(PCWSTR::null(), id, Some(arguments));
+    crate::log::line(&format!(
+        "reabrir {id}: shell ok={} en {} ms",
+        outcome.is_ok(),
+        started.elapsed().as_millis()
+    ));
     if outcome.is_ok() && wait_for_window(&hidden) {
+        crate::log::line(&format!(
+            "reabrir {id}: visible en {} ms",
+            started.elapsed().as_millis()
+        ));
         return Ok(());
     }
-    if bring_hidden_windows_back(&hidden) {
+    let fallback = bring_hidden_windows_back(&hidden);
+    crate::log::line(&format!(
+        "reabrir {id}: alternativo={fallback} en {} ms",
+        started.elapsed().as_millis()
+    ));
+    if fallback {
         return Ok(());
     }
     outcome
 }
 
 /// How long the running app may take to show its window after being asked:
-/// it starts, hands its request over and exits in a few hundred milliseconds.
+/// it starts, hands its request over and the running instance answers.
 const REOPEN_WAIT: Duration = Duration::from_millis(2_500);
 
 /// Whether any of the previously hidden windows of `id` came back visible
