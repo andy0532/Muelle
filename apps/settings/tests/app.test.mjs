@@ -1177,6 +1177,20 @@ test("dock shimmer can be disabled without changing other dock choices", async (
   } finally { unmount(); }
 });
 
+test("the holiday theme can be turned off without changing other dock choices", async () => {
+  const view = fixture("dock");
+  const unmount = await view.mount();
+  try {
+    const theme = [...elements(view.body())].find((node) =>
+      node.props.label === texts.en.holidayTheme && "checked" in node.props);
+    assert.equal(theme.props.checked, true);
+    view.change(texts.en.holidayTheme, false);
+    view.fire(32);
+    await settle();
+    assert.deepEqual(view.calls, [{ holidayTheme: false }]);
+  } finally { unmount(); }
+});
+
 test("dock choices save only the selected preferences and preserve icon size", async () => {
   const view = fixture("dock", { autoHide: true, iconSize: 64 });
   const unmount = await view.mount();

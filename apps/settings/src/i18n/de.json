@@ -232,6 +232,8 @@
   "menuBarShelfHint": "Dateien auf die Insel ziehen, um eine Kopie zu behalten, und sie später in jede App ziehen. Bis zu 512 MB pro Datei und 2 GB insgesamt; beim Beenden von Muelle wird sie geleert.",
   "dockShimmer": "Dock-Schimmer",
   "dockShimmerHint": "Ein sanfter, bewegter Lichtreflex auf der Glasoberfläche des Docks.",
+  "holidayTheme": "Weihnachtsdeko",
+  "holidayThemeHint": "Weihnachtsmütze und Schnee auf dem Dock. Der Frost auf dem Glas bleibt.",
   "weatherTemperatureUnit": "Temperatur",
   "weatherCompact": "Kompakt",
   "weatherCompactHint": "Nur Temperatur und Himmel in einer kürzeren Karte.",

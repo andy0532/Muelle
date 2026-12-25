@@ -232,6 +232,8 @@
   "bounceOnOpen": "Animar al abrir apps",
   "dockShimmer": "Brillo del Dock",
   "dockShimmerHint": "Añade un reflejo suave que se desplaza por el vidrio del Dock.",
+  "holidayTheme": "Tema de Navidad",
+  "holidayThemeHint": "Gorro de Papá Noel y nieve en el Dock. La escarcha del cristal se mantiene.",
   "weatherTemperatureUnit": "Temperatura",
   "weatherCompact": "Compacto",
   "weatherCompactHint": "Solo la temperatura y el cielo, en una tarjeta más corta.",

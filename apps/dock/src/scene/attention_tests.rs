@@ -62,6 +62,7 @@ fn shimmer_state_follows_the_saved_setting() -> Result<()> {
             scale,
             frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
             shimmer_enabled: true,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -90,6 +91,7 @@ fn shimmer_state_follows_the_saved_setting() -> Result<()> {
             scale,
             frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
             shimmer_enabled: false,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -139,6 +141,7 @@ fn windows_app_badges_show_counts_and_dots_at_the_icons_corner() -> Result<()> {
             scale,
             frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
             shimmer_enabled: true,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -227,6 +230,7 @@ fn native_app_overlays_keep_their_visual_follow_the_icon_and_go() -> Result<()> 
             scale,
             frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
             shimmer_enabled: true,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -414,6 +418,7 @@ fn progress_bars_keep_their_visual_follow_the_icon_and_go() -> Result<()> {
             scale,
             frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
             shimmer_enabled: true,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -527,6 +532,7 @@ fn native_attention_badges_reuse_visuals_follow_drag_and_hide_without_rebuilding
                     scale,
                     frame: DockFrame::new(DockEdge::Bottom, (0.0, 0.0), layout.height),
                     shimmer_enabled: true,
+                    holiday_theme: true,
                     remove_label: None,
                 },
             )?;

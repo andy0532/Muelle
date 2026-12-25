@@ -35,6 +35,8 @@ copia la sección de la versión que se publica a la release de GitHub.
   appears while one that reports its charge is connected (#339).
 - The Dock's status card also has the Search, Task View and Widgets buttons, as
   the menu bar does: each shows while it is on in the Windows taskbar settings.
+- Settings → Dock can turn off the Christmas theme: the Santa hat and the snow
+  go, and the frost and the cold mist on the glass stay.
 
 ### Español
 
@@ -64,6 +66,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 - La tarjeta de estado del Dock tiene también los botones de búsqueda, Vista de
   tareas y Widgets, como la barra de menús: cada uno sale mientras esté activado
   en los ajustes de la barra de tareas de Windows.
+- En Ajustes → Dock puedes apagar el tema de Navidad: se van el gorro y la
+  nieve, y se quedan la escarcha y la niebla fría del cristal.
 
 ## [0.1.51]
 

@@ -5,6 +5,9 @@
 //! The compositor plays the flakes and the mist by itself; the Dock never
 //! wakes for them. They stop with the Dock out of sight, with Windows'
 //! animations off and on energy saver, and the rest stays, still.
+//!
+//! Settings can take away the hat and the snow (`Config::holiday_theme`); the
+//! frost and its mist stay.
 
 use std::{cell::Cell, sync::OnceLock};
 
@@ -26,8 +29,7 @@ use windows_numerics::{Vector2, Vector3};
 
 use crate::{assets::decode_png, gfx::Gfx};
 
-/// The decoration's only switch, on purpose not a setting: `true` shows it,
-/// `false` leaves the Dock as always.
+/// The season's switch, frost included: `false` leaves the Dock as always.
 pub const HOLIDAY_DECORATION: bool = true;
 
 /// The hat's side: of the Dock's height, and at most, in logical pixels. A
@@ -245,6 +247,7 @@ pub struct Holiday {
 impl Holiday {
     /// For a Dock `(length, height)` along `edge`; `None` while it is
     /// switched off. The frost goes in the `glass`, whose shape cuts it.
+    /// Without the `theme` there is only the frost and its mist.
     pub fn new(
         gfx: &Gfx,
         layers: &VisualCollection,
@@ -252,6 +255,7 @@ impl Holiday {
         (length, height): (f32, f32),
         edge: DockEdge,
         scale: f32,
+        theme: bool,
     ) -> Result<Option<Self>> {
         let (Some(hat), Some(snow), Some(frost)) = (hat(), snow(), frost()) else {
             return Ok(None);
@@ -277,7 +281,9 @@ impl Holiday {
 
         let group = gfx.compositor.CreateContainerVisual()?;
         let children = group.Children()?;
-        place(&children, snow, snow_area)?;
+        if theme {
+            place(&children, snow, snow_area)?;
+        }
         let long = snow_area.0 + snow_area.2;
         let mut drifters = Vec::with_capacity(usize::from(PUFFS + FLAKES));
         let mist = gfx.soft_dot((1.3 * side) as u32, (0.55 * side) as u32, 0.0)?;
@@ -287,15 +293,17 @@ impl Holiday {
             children.InsertAtTop(&puff.visual)?;
             drifters.push(puff);
         }
-        // The hat over the snow: it hides where it begins.
-        place(&children, hat, hat_area)?;
-        let dot = gfx.soft_dot((6.0 * scale) as u32, (6.0 * scale) as u32, 0.45)?;
-        dot.SetStretch(CompositionStretch::Fill)?;
-        let sky = if edge.is_vertical() { SIDE_SKY } else { SKY } * scale;
-        for index in 0..FLAKES {
-            let flake = flake(gfx, &dot, index, (hat_area.0, long), sky, scale)?;
-            children.InsertAtTop(&flake.visual)?;
-            drifters.push(flake);
+        if theme {
+            // The hat over the snow: it hides where it begins.
+            place(&children, hat, hat_area)?;
+            let dot = gfx.soft_dot((6.0 * scale) as u32, (6.0 * scale) as u32, 0.45)?;
+            dot.SetStretch(CompositionStretch::Fill)?;
+            let sky = if edge.is_vertical() { SIDE_SKY } else { SKY } * scale;
+            for index in 0..FLAKES {
+                let flake = flake(gfx, &dot, index, (hat_area.0, long), sky, scale)?;
+                children.InsertAtTop(&flake.visual)?;
+                drifters.push(flake);
+            }
         }
         layers.InsertAtTop(&group)?;
         Ok(Some(Self {
@@ -368,5 +376,124 @@ mod tests {
         for (index, start) in starts.iter().enumerate() {
             assert_eq!((start * f32::from(FLAKES)) as usize, index);
         }
+    }
+
+    /// A Dock's glass with the decoration on it, held by the card's visuals.
+    struct Glass {
+        theme: bool,
+        drifters: Cell<usize>,
+    }
+
+    impl crate::weather::Face for Glass {
+        fn paint(
+            &self,
+            gfx: &Gfx,
+            _key: crate::weather::Key,
+            root: &ContainerVisual,
+            _size: Vector2,
+        ) -> Result<()> {
+            let (at, length, height) = ((60.0, 90.0), 620.0, 84.0);
+            let glass = gfx.compositor.CreateSpriteVisual()?;
+            glass.SetBrush(
+                &gfx.compositor
+                    .CreateColorBrushWithColor(windows::UI::Color {
+                        A: 255,
+                        R: 44,
+                        G: 50,
+                        B: 62,
+                    })?,
+            )?;
+            glass.SetSize(Vector2::new(length, height))?;
+            glass.SetOffset(Vector3::new(at.0, at.1, 0.0))?;
+            let layers = root.Children()?;
+            layers.InsertAtTop(&glass)?;
+            let edge = DockEdge::Bottom;
+            let size = (length, height);
+            let glass = windows::core::Interface::cast(&glass)?;
+            let holiday = Holiday::new(gfx, &layers, &glass, size, edge, 1.5, self.theme)?;
+            if let Some(holiday) = holiday {
+                holiday.apply(at, 0.0)?;
+                holiday.set_visible(true)?;
+                self.drifters.set(holiday.drifters.len());
+            }
+            // Only the frost lies in the glass, with the theme and without.
+            assert_eq!(glass.Children()?.Count()?, 1);
+            Ok(())
+        }
+
+        fn caption(&self, _key: crate::weather::Key) -> String {
+            String::new()
+        }
+    }
+
+    /// With `MUELLE_USAGE_SHOT` set they stay a moment to be captured.
+    #[test]
+    #[ignore = "native: creates windows"]
+    fn native_without_the_theme_only_the_frost_and_its_mist_stay() -> Result<()> {
+        use windows::Win32::{
+            Foundation::RECT,
+            System::WinRT::{
+                CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
+                DispatcherQueueOptions,
+            },
+            UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW},
+        };
+        // SAFETY: The queue is this test thread's own.
+        let _queue = unsafe {
+            CreateDispatcherQueueController(DispatcherQueueOptions {
+                dwSize: size_of::<DispatcherQueueOptions>() as u32,
+                threadType: DQTYPE_THREAD_CURRENT,
+                apartmentType: DQTAT_COM_STA,
+            })?
+        };
+        let gfx = Gfx::new()?;
+        let mut cards = Vec::new();
+        for (row, theme) in [true, false].into_iter().enumerate() {
+            let top = 20 + row as i32 * 240;
+            let bounds = RECT {
+                left: -19_980,
+                top,
+                right: -19_240,
+                bottom: top + 200,
+            };
+            let key = crate::weather::Key {
+                placement: crate::weather::Placement {
+                    bounds,
+                    compact: false,
+                },
+                screen: bounds,
+                look: crate::appearance::Look {
+                    material: crate::appearance::Material::Standard,
+                    light: false,
+                    glass: crate::appearance::Glass::Blurred,
+                },
+                scale: 1.5,
+                revision: 0,
+                language: muelle_config::Language::Es,
+                temperature_unit: Default::default(),
+                style: Default::default(),
+            };
+            let face = Glass {
+                theme,
+                drifters: Cell::new(0),
+            };
+            cards.push(crate::weather::Card::new(&gfx, key, &face)?);
+            let flakes = if theme { FLAKES } else { 0 };
+            assert_eq!(face.drifters.get(), usize::from(PUFFS + flakes));
+        }
+        if std::env::var_os("MUELLE_USAGE_SHOT").is_some() {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(6);
+            while std::time::Instant::now() < until {
+                let mut msg = MSG::default();
+                // SAFETY: Pumps this thread's own queue; the compositor commits on it.
+                unsafe {
+                    while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                        DispatchMessageW(&msg);
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(16));
+            }
+        }
+        Ok(())
     }
 }

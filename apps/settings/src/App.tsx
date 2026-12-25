@@ -841,6 +841,13 @@ export function App() {
                     onChange={(dockShimmer) => update({ dockShimmer })}
                   />
                 </Row>
+                <Row icon={<SettingIcon name="santaHat" />} label={t.holidayTheme} hint={t.holidayThemeHint}>
+                  <Toggle
+                    label={t.holidayTheme}
+                    checked={config.holidayTheme ?? true}
+                    onChange={(holidayTheme) => update({ holidayTheme })}
+                  />
+                </Row>
                 <Row icon={<SettingIcon name="mascot" />} label={t.mascot} hint={t.mascotHint}>
                   <Toggle
                     label={t.mascot}

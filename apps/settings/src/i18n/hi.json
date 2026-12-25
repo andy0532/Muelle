@@ -232,6 +232,8 @@
   "bounceOnOpen": "ऐप खुलने का एनिमेशन",
   "dockShimmer": "Dock चमक",
   "dockShimmerHint": "Dock के ग्लास पर हल्की चलती हुई चमक जोड़ता है।",
+  "holidayTheme": "क्रिसमस थीम",
+  "holidayThemeHint": "Dock पर सांता की टोपी और बर्फ़। काँच पर जमा पाला बना रहता है।",
   "weatherTemperatureUnit": "तापमान",
   "weatherCompact": "छोटा",
   "weatherCompactHint": "सिर्फ़ तापमान और आसमान, छोटे कार्ड में।",

@@ -232,6 +232,8 @@
   "bounceOnOpen": "Animer l'ouverture des apps",
   "dockShimmer": "Reflet du Dock",
   "dockShimmerHint": "Ajoute une légère lumière qui traverse le verre du Dock.",
+  "holidayTheme": "Thème de Noël",
+  "holidayThemeHint": "Bonnet de Père Noël et neige sur le Dock. Le givre sur le verre reste.",
   "weatherTemperatureUnit": "Température",
   "weatherCompact": "Compact",
   "weatherCompactHint": "Seulement la température et le ciel, dans une carte plus courte.",

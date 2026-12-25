@@ -315,6 +315,9 @@ pub struct Config {
     pub bounce_on_open: bool,
     /// The soft highlight that sweeps across the Dock's glass. On by default.
     pub dock_shimmer: bool,
+    /// The Santa hat and the snow on the Dock. Without them the frost on its
+    /// glass and the cold mist stay. On by default.
+    pub holiday_theme: bool,
     /// The mascot comes out for moments worth it (an AI plan resetting or
     /// running out, the charger, energy saver).
     pub mascot: bool,
@@ -742,6 +745,7 @@ impl Default for Config {
             separate_pinned: true,
             bounce_on_open: true,
             dock_shimmer: true,
+            holiday_theme: true,
             mascot: true,
             mascot_character: MascotCharacter::Santa,
             mascot_always_visible: true,

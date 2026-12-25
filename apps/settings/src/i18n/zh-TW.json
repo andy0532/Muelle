@@ -232,6 +232,8 @@
   "bounceOnOpen": "啟動應用時播放動畫",
   "dockShimmer": "程式塢光效",
   "dockShimmerHint": "在程式塢玻璃上新增柔和移動的高光。",
+  "holidayTheme": "聖誕主題",
+  "holidayThemeHint": "在程式塢上顯示聖誕帽和雪。玻璃上的冰霜會保留。",
   "weatherTemperatureUnit": "溫度",
   "weatherCompact": "緊湊",
   "weatherCompactHint": "只顯示溫度和天空，卡片更短。",

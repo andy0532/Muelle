@@ -269,6 +269,15 @@ fn other_displays_bars_dim_only_when_chosen() -> Result<(), serde_json::Error> {
 }
 
 #[test]
+fn the_holiday_theme_is_on_until_turned_off() -> Result<(), serde_json::Error> {
+    let older: Config = serde_json::from_str("{}")?;
+    assert!(older.holiday_theme);
+    let off: Config = serde_json::from_str(r#"{"holidayTheme":false}"#)?;
+    assert!(!off.holiday_theme);
+    Ok(())
+}
+
+#[test]
 fn the_pinned_apps_divider_is_on_by_default_and_preserves_saved_choices()
 -> Result<(), serde_json::Error> {
     assert!(Config::default().separate_pinned);

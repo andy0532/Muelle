@@ -38,6 +38,7 @@ fn mount(app: &mut App, edge: DockEdge) -> Result<(POINT, POINT)> {
             scale: 1.0,
             frame: local,
             shimmer_enabled: true,
+            holiday_theme: true,
             remove_label: None,
         },
     )?;
@@ -81,6 +82,7 @@ fn mount(app: &mut App, edge: DockEdge) -> Result<(POINT, POINT)> {
             top_inset: 0,
             scale: 1.0,
             look,
+            holiday_theme: true,
             bin_full: false,
             auto_hide: app.config.auto_hide,
             smart_hide: app.config.smart_hide,

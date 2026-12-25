@@ -593,6 +593,7 @@ fn dock_geometry_only(previous: &Config, next: &Config) -> bool {
             icon_tint: next.icon_tint.clone(),
             explorer_icon: next.explorer_icon,
             start_icon: next.start_icon,
+            holiday_theme: next.holiday_theme,
             ..previous.clone()
         }
 }
@@ -620,6 +621,7 @@ mod dock_preferences_tests {
             magnification: false,
             icon_tiles: true,
             icon_tile_scale: 115,
+            holiday_theme: false,
             icon_tile_colors: [("a.exe".to_owned(), "#ff0000".to_owned())].into(),
             ..previous.clone()
         };

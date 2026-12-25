@@ -232,6 +232,8 @@
   "bounceOnOpen": "Анимировать открытие приложений",
   "dockShimmer": "Блеск Dock",
   "dockShimmerHint": "Добавляет мягкий движущийся блик по стеклу Dock.",
+  "holidayTheme": "Рождественское оформление",
+  "holidayThemeHint": "Шапка Санты и снег на Dock. Иней на стекле остаётся.",
   "weatherTemperatureUnit": "Температура",
   "weatherCompact": "Компактно",
   "weatherCompactHint": "Только температура и небо, в более короткой карточке.",

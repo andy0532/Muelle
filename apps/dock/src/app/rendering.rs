@@ -397,6 +397,7 @@ impl App {
             top_inset: self.menu_bar_inset(monitor.screen, edge),
             scale: monitor.scale,
             look: crate::appearance::current(),
+            holiday_theme: self.config.holiday_theme,
             bin_full: self.bin_full,
             auto_hide: self.config.auto_hide,
             smart_hide: self.config.smart_hide,
@@ -596,6 +597,7 @@ impl App {
                 scale,
                 frame: window_frame,
                 shimmer_enabled: self.config.dock_shimmer,
+                holiday_theme: self.config.holiday_theme,
                 remove_label: self.remove_label.as_ref(),
             },
         )?;

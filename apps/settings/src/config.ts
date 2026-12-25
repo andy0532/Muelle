@@ -291,6 +291,8 @@ export interface Config {
   bounceOnOpen: boolean;
   /** The soft highlight that sweeps across the Dock's glass. */
   dockShimmer?: boolean;
+  /** The Santa hat and the snow on the Dock; the frost on its glass stays. */
+  holidayTheme?: boolean;
   mascot: boolean;
   mascotCharacter?: MascotCharacter;
   mascotAlwaysVisible?: boolean;

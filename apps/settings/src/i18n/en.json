@@ -232,6 +232,8 @@
   "bounceOnOpen": "Animate opening apps",
   "dockShimmer": "Dock shimmer",
   "dockShimmerHint": "Adds a soft moving highlight across the Dock's glass.",
+  "holidayTheme": "Christmas theme",
+  "holidayThemeHint": "Santa hat and snow on the Dock. The frost on the glass stays.",
   "weatherTemperatureUnit": "Temperature",
   "weatherCompact": "Compact",
   "weatherCompactHint": "Only the temperature and the sky, in a shorter card.",

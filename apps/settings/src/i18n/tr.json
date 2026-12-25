@@ -232,6 +232,8 @@
   "bounceOnOpen": "Uygulama açılışını canlandır",
   "dockShimmer": "Dock parıltısı",
   "dockShimmerHint": "Dock’un camı üzerinde yumuşakça hareket eden bir ışıltı ekler.",
+  "holidayTheme": "Noel teması",
+  "holidayThemeHint": "Dock’ta Noel Baba şapkası ve kar. Camdaki buz kalır.",
   "weatherTemperatureUnit": "Sıcaklık",
   "weatherCompact": "Sıkışık",
   "weatherCompactHint": "Daha kısa bir kartta yalnızca sıcaklık ve gökyüzü.",

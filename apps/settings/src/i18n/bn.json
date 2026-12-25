@@ -232,6 +232,8 @@
   "bounceOnOpen": "অ্যাপ খোলার অ্যানিমেশন",
   "dockShimmer": "Dock-এর ঝিলিক",
   "dockShimmerHint": "Dock-এর কাচের ওপর নরম চলমান হাইলাইট যোগ করে।",
+  "holidayTheme": "বড়দিনের সাজ",
+  "holidayThemeHint": "Dock-এ সান্তার টুপি ও তুষার। কাচের ওপরের হিম থেকে যায়।",
   "weatherTemperatureUnit": "তাপমাত্রা",
   "weatherCompact": "সংক্ষিপ্ত",
   "weatherCompactHint": "শুধু তাপমাত্রা আর আকাশ, ছোট একটি কার্ডে।",

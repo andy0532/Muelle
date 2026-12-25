@@ -98,6 +98,8 @@ pub struct SceneInput<'a> {
     pub frame: DockFrame,
     /// Whether the Dock's continuous glass highlight is enabled.
     pub shimmer_enabled: bool,
+    /// Whether it wears the Santa hat and the snow.
+    pub holiday_theme: bool,
     /// Shown above an icon dragged out of the dock.
     pub remove_label: Option<&'a LabelBrush>,
 }
@@ -185,7 +187,7 @@ pub struct Scene {
     indicator_size: f32,
     indicator_y: f32,
     frames: [Visual; 3],
-    /// The season's hat and snow, over the glass and under the icons.
+    /// The season's hat, snow and mist, over the glass and under the icons.
     holiday: Option<Holiday>,
     outline: CompositionRoundedRectangleGeometry,
     rim_geometry: CompositionRoundedRectangleGeometry,
@@ -266,6 +268,7 @@ impl Scene {
             scale,
             frame,
             shimmer_enabled,
+            holiday_theme,
             ..
         } = *input;
         let radius = layout.height * 0.36;
@@ -307,6 +310,7 @@ impl Scene {
             (layout.width, layout.height),
             frame.edge,
             scale,
+            holiday_theme,
         )?;
 
         // Children are placed in window coordinates through `frame`.
