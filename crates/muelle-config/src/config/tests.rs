@@ -214,6 +214,48 @@ fn sanitized_should_forget_a_blank_shortcuts_folder() {
     assert!(config.pinned_folders.is_empty());
 }
 
+#[cfg(unix)]
+#[test]
+fn folders_of_unix_keep_their_root_and_their_case() -> Result<(), serde_json::Error> {
+    let paths = |json: &str| -> Result<Vec<String>, serde_json::Error> {
+        let config = serde_json::from_str::<Config>(json)?.sanitized();
+        // What is saved is read back the same.
+        assert_eq!(config.clone().sanitized(), config);
+        Ok(config.pinned_folders.into_iter().map(|f| f.path).collect())
+    };
+    assert_eq!(paths(r#"{"shortcutsFolder":"/"}"#)?, ["/"]);
+    assert_eq!(
+        paths(
+            r#"{"shortcutsFolder":"/home/u/work/","pinnedFolders":[
+                {"path":"/home/u/Work"},{"path":"/home/u/work"},{"path":"/"},{"path":"//"},
+                {"path":"/home/u/odd\\"},{"path":"/home/u/odd"},{"path":"/home/u/end "}]}"#
+        )?,
+        [
+            "/home/u/Work",
+            "/home/u/work",
+            "/",
+            r"/home/u/odd\",
+            "/home/u/odd",
+            "/home/u/end "
+        ]
+    );
+    Ok(())
+}
+
+/// These hold on every system: a settings file may come from Windows.
+#[test]
+fn folders_of_windows_are_one_in_any_case() -> Result<(), serde_json::Error> {
+    let config: Config = serde_json::from_str(
+        r#"{"shortcutsFolder":"d:/work/","pinnedFolders":[
+            {"path":" D:\\Work\\ "},{"path":"D:"},{"path":"d:\\"},{"path":"\\"},{"path":" "}]}"#,
+    )?;
+    let paths: Vec<_> = (config.sanitized().pinned_folders.into_iter())
+        .map(|folder| folder.path)
+        .collect();
+    assert_eq!(paths, ["d:/work", r"D:\Work", r"D:\"]);
+    Ok(())
+}
+
 #[test]
 fn the_menu_bar_stays_visible_unless_another_mode_is_chosen() -> Result<(), serde_json::Error> {
     let fresh = Config::default();

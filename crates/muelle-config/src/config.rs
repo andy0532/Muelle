@@ -520,36 +520,29 @@ impl Config {
             .take(MAX_ICON_TILE_COLORS)
             .collect();
         // First, where it was, and as the menu it opened.
-        if let Some(path) = self.shortcuts_folder.take() {
-            let plain = |path: &str| path.trim().trim_end_matches(['\\', '/']).to_lowercase();
-            if self
+        if let Some(path) = self.shortcuts_folder.take()
+            && self
                 .pinned_folders
                 .iter()
-                .all(|folder| plain(&folder.path) != plain(&path))
-            {
-                let folder = PinnedFolder {
-                    path,
-                    view: FolderView::List,
-                    sort: FolderSort::Name,
-                };
-                self.pinned_folders.insert(0, folder);
-            }
+                .all(|folder| folder_key(&folder.path) != folder_key(&path))
+        {
+            let folder = PinnedFolder {
+                path,
+                view: FolderView::List,
+                sort: FolderSort::Name,
+            };
+            self.pinned_folders.insert(0, folder);
         }
         let mut seen_folders = std::collections::HashSet::new();
         self.pinned_folders = self
             .pinned_folders
             .into_iter()
             .filter_map(|mut folder| {
-                let trimmed = folder.path.trim().trim_end_matches(['\\', '/']);
-                let normalized = if trimmed.len() == 2 && trimmed.ends_with(':') {
-                    format!("{trimmed}\\")
-                } else {
-                    trimmed.to_owned()
-                };
+                let normalized = folder_path(&folder.path);
                 if normalized.is_empty() || normalized.chars().any(char::is_control) {
                     return None;
                 }
-                if !seen_folders.insert(normalized.to_lowercase()) {
+                if !seen_folders.insert(folder_key(&normalized)) {
                     return None;
                 }
                 folder.path = normalized;
@@ -631,6 +624,36 @@ impl Config {
         } else {
             1.0
         }
+    }
+}
+
+/// Whether `path` follows the rules of Unix: `/` is a folder, only `/` parts
+/// names, and upper and lower case differ. Never on Windows.
+fn is_unix_path(path: &str) -> bool {
+    cfg!(unix) && path.starts_with('/')
+}
+
+/// `path` without what is too much at its ends; empty if nothing is left.
+fn folder_path(path: &str) -> String {
+    if is_unix_path(path) {
+        let trimmed = path.trim_end_matches('/');
+        return if trimmed.is_empty() { "/" } else { trimmed }.to_owned();
+    }
+    let trimmed = path.trim().trim_end_matches(['\\', '/']);
+    if trimmed.len() == 2 && trimmed.ends_with(':') {
+        format!("{trimmed}\\")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// The same for two paths of one folder.
+fn folder_key(path: &str) -> String {
+    let path = folder_path(path);
+    if is_unix_path(&path) {
+        path
+    } else {
+        path.to_lowercase()
     }
 }
 
