@@ -69,26 +69,35 @@ pub fn reopen(id: &str) -> Result<(), LaunchError> {
     let Some(arguments) = crate::tracker::tray_reopen_arguments(id) else {
         return open(id);
     };
+    let hidden = crate::tracker::hidden_main_windows(id);
+    // Nothing hidden: a normal launch is all there is to do.
+    if hidden.is_empty() {
+        return open(id);
+    }
     let outcome = shell_execute(PCWSTR::null(), id, Some(arguments));
-    if outcome.is_ok() && wait_for_window(id) {
+    if outcome.is_ok() && wait_for_window(&hidden) {
         return Ok(());
     }
-    if bring_hidden_windows_back(id) {
+    if bring_hidden_windows_back(&hidden) {
         return Ok(());
     }
     outcome
 }
 
 /// How long the running app may take to show its window after being asked:
-/// it starts, hands its request over and exits in about 200 ms.
-const REOPEN_WAIT: Duration = Duration::from_millis(700);
+/// it starts, hands its request over and exits in a few hundred milliseconds.
+const REOPEN_WAIT: Duration = Duration::from_millis(2_500);
 
-/// Whether the hidden windows of `id` are gone (the app showed one) within
-/// [`REOPEN_WAIT`].
-fn wait_for_window(id: &str) -> bool {
+/// Whether any of the previously hidden windows of `id` came back visible
+/// within [`REOPEN_WAIT`]. An app may keep other hidden helper windows, so
+/// an empty list is not required.
+fn wait_for_window(hidden: &[isize]) -> bool {
     let started = Instant::now();
     loop {
-        if crate::tracker::hidden_main_windows(id).is_empty() {
+        let visible = hidden
+            .iter()
+            .any(|&raw| unsafe { IsWindowVisible(HWND(raw as *mut _)).as_bool() });
+        if visible {
             return true;
         }
         if started.elapsed() >= REOPEN_WAIT {
@@ -98,12 +107,11 @@ fn wait_for_window(id: &str) -> bool {
     }
 }
 
-/// Shows the hidden main windows of `id` and gives the first one the focus.
+/// Shows the hidden main windows `windows` and gives the first one the focus.
 /// `true` when one of them came back visible.
-fn bring_hidden_windows_back(id: &str) -> bool {
-    let windows = crate::tracker::hidden_main_windows(id);
+fn bring_hidden_windows_back(windows: &[isize]) -> bool {
     let mut shown = false;
-    for &raw in &windows {
+    for &raw in windows {
         let window = HWND(raw as *mut _);
         // SAFETY: Calls on a window handle from a fresh snapshot. A window
         // that is gone refuses them without effect.
