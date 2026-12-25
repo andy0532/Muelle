@@ -17,7 +17,7 @@ pub use hidden_icons::{
 };
 pub use panels::{Origin, Side, StartAnchor, follow_panel};
 pub use programs::{
-    LaunchError, open, open_as_admin, open_from, open_with, process_is_elevated, reveal,
+    LaunchError, open, open_as_admin, open_from, open_with, process_is_elevated, reopen, reveal,
     start_folder,
 };
 pub(crate) use programs::{canonical_program_path, is_file_explorer};
