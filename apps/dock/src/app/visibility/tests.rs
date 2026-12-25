@@ -163,6 +163,7 @@ impl Fixture {
             dock_status: super::super::dock_status::State::default(),
             dock_shelf: super::super::dock_shelf::State::default(),
             dock_quote: super::super::dock_quote::State::default(),
+            dock_accessories: super::super::dock_accessories::State::default(),
             focus: None,
             dock_moments: super::super::dock_moments::State::default(),
             postcards: super::super::postcards::State::default(),

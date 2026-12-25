@@ -1,6 +1,7 @@
 //! System Status card for the Dock (issue #314): groups the right-side system
 //! controls (Network, Volume, Control Center, Hidden Tray Icons, Input
-//! Language, Battery, Bluetooth, Privacy indicators, and Notification Bell)
+//! Language, Battery, Bluetooth, Privacy indicators, Notification Bell, and
+//! the Search, Task View and Widgets buttons the Windows taskbar has on)
 //! into a compact macOS Control Center bento card inside the Dock's glass.
 //!
 //! Date & Time already lives in its own `clock` card, so it is intentionally
@@ -12,7 +13,7 @@ use anyhow::Result;
 use muelle_core::frame::DockEdge;
 use muelle_shell::{
     accessories::Kind as Accessory,
-    status::{Network, Privacy, Volume},
+    status::{Network, Privacy, TaskbarButtons, Volume},
     system::Battery,
 };
 use windows::{
@@ -46,6 +47,9 @@ pub enum StatusAction {
     Camera,
     /// What a mouse, keyboard or headset has left.
     Accessory(Accessory),
+    Search,
+    TaskView,
+    Widgets,
 }
 
 impl StatusAction {
@@ -77,6 +81,8 @@ pub struct StatusSnapshot {
     pub volume_open: bool,
     /// The connected accessories and their charge, 0 to 100.
     pub accessories: [Option<(Accessory, u8)>; 3],
+    /// Those on in Windows' own taskbar, as in the menu bar.
+    pub buttons: TaskbarButtons,
 }
 
 impl Default for StatusSnapshot {
@@ -95,6 +101,7 @@ impl Default for StatusSnapshot {
             notifications_silenced: false,
             volume_open: false,
             accessories: [None; 3],
+            buttons: TaskbarButtons::default(),
         }
     }
 }
@@ -152,6 +159,9 @@ pub fn layout_rows(snapshot: &StatusSnapshot) -> (Vec<StatusAction>, Vec<StatusA
                 (snapshot.privacy.camera, StatusAction::Camera),
                 (snapshot.notifications_enabled, StatusAction::Notifications),
                 (snapshot.bluetooth_on, StatusAction::Bluetooth),
+                (snapshot.buttons.search, StatusAction::Search),
+                (snapshot.buttons.task_view, StatusAction::TaskView),
+                (snapshot.buttons.widgets, StatusAction::Widgets),
             ]
             .into_iter()
             .filter_map(|(on, action)| on.then_some(action)),
@@ -601,8 +611,17 @@ fn paint_cell_content(
                 )?;
             }
         }
-        StatusAction::Bluetooth => {
-            let label = gfx.glyph_brush(&[(glyph::BLUETOOTH, 1.0)], scale * 0.92, ink)?;
+        StatusAction::Bluetooth
+        | StatusAction::Search
+        | StatusAction::TaskView
+        | StatusAction::Widgets => {
+            let symbol = match cell.action {
+                StatusAction::Search => glyph::SEARCH,
+                StatusAction::TaskView => glyph::TASK_VIEW,
+                StatusAction::Widgets => glyph::WIDGETS,
+                _ => glyph::BLUETOOTH,
+            };
+            let label = gfx.glyph_brush(&[(symbol, 1.0)], scale * 0.92, ink)?;
             let (x, y) = center(label.width, label.height);
             add_visual(
                 c,
@@ -692,7 +711,26 @@ mod tests {
             notifications_silenced: false,
             volume_open: false,
             accessories: [None; 3],
+            buttons: TaskbarButtons::default(),
         }
+    }
+
+    #[test]
+    fn the_taskbar_buttons_show_only_while_windows_has_them_on() {
+        let mut snap = laptop_snapshot();
+        let count = |snap: &StatusSnapshot| compute_cells(snap, 134.0, 48.0, false).len();
+        assert_eq!((count(&snap), columns(&snap, false)), (6, 3));
+        snap.buttons = TaskbarButtons {
+            search: false,
+            task_view: true,
+            widgets: true,
+        };
+        // One more in each row; those already there keep their places.
+        let (top, bottom) = layout_rows(&snap);
+        assert_eq!((top.len(), bottom.len()), (4, 4));
+        assert_eq!(top[3], StatusAction::TaskView);
+        assert_eq!(bottom[3], StatusAction::Widgets);
+        assert_eq!((columns(&snap, false), columns(&snap, true)), (4, 4));
     }
 
     #[test]

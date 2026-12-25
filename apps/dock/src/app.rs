@@ -23,6 +23,7 @@ pub(crate) use companion::companion_poke;
 mod display_apps;
 mod dock_media;
 mod dock_moments;
+mod dock_accessories;
 mod dock_monitor;
 mod dock_quote;
 mod dock_shelf;
@@ -388,7 +389,6 @@ const CMD_RUN_AS_ADMIN: u32 = 11;
 const CMD_TASK_MANAGER: u32 = 13;
 const CMD_WINDOWS_SETTINGS: u32 = 20;
 const CMD_UNGROUP: u32 = 15;
-const CMD_REMOVE_FOLDER: u32 = 16;
 const CMD_FORGET_RECENT: u32 = 17;
 const CMD_END_TASK: u32 = 18;
 const CMD_HIDE_FIXED: u32 = 19;
@@ -508,8 +508,6 @@ enum Role {
     Folder,
     /// A real Windows folder pinned to the dock; opens as a stack (issue #176).
     PinnedFolder,
-    /// The shortcuts folder: a click opens its contents as a menu.
-    Shortcuts,
     Trash,
     /// A separator the user placed among the pinned apps (issue #152): it
     /// is dragged and removed like a pinned app, and a click does nothing.
@@ -660,6 +658,7 @@ enum MenuTarget {
     Shelf,
     Status,
     Quote,
+    Accessories,
     Mascot {
         spot: crate::mascot::companion::Spot,
         scale: f32,
@@ -1070,6 +1069,7 @@ pub(crate) struct App {
     dock_usage: dock_usage::State,
     dock_shelf: dock_shelf::State,
     dock_quote: dock_quote::State,
+    dock_accessories: dock_accessories::State,
     /// The stretch of concentration under way, or its break.
     focus: Option<crate::focus::Session>,
     dock_moments: dock_moments::State,

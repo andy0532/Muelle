@@ -11,16 +11,10 @@ use windows::{
     Win32::{
         Foundation::{HANDLE, HWND, LPARAM, WAIT_OBJECT_0},
         Storage::Packaging::Appx::GetApplicationUserModelId,
-        System::{
-            Diagnostics::ToolHelp::{
-                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-                TH32CS_SNAPPROCESS,
-            },
-            Threading::{
-                GetCurrentProcessId, IsProcessCritical, OpenProcess, PROCESS_NAME_WIN32,
-                PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-                QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
-            },
+        System::Threading::{
+            GetCurrentProcessId, IsProcessCritical, OpenProcess, PROCESS_NAME_WIN32,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+            QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
         },
         UI::WindowsAndMessaging::{
             EnumWindows, GW_OWNER, GWL_EXSTYLE, GetShellWindow, GetWindow, GetWindowLongW,
@@ -203,102 +197,6 @@ impl PreparedEndTask {
         Some(selection)
     }
 
-    /// Captures every process running the program `app` when it is open
-    /// without any window to select, as a program in the notification area is
-    /// after its window was closed. The same refusals as [`Self::capture`]
-    /// apply; the process handles keep each target's identity even if PIDs are
-    /// reused.
-    #[must_use]
-    pub fn capture_processes(app: &str, peers: &[TrackedWindow]) -> Option<Self> {
-        if crate::browser_profiles::is_profile(app) || app.starts_with("shell:") {
-            return None;
-        }
-        let name = std::path::Path::new(app)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .map(str::to_lowercase)?;
-        let own = unsafe { GetCurrentProcessId() };
-        let shell = window_pid(unsafe { GetShellWindow() }.0 as isize);
-        let shared: HashSet<u32> = peers
-            .iter()
-            .filter(|peer| peer.app_id != app)
-            .map(|peer| window_pid(peer.hwnd))
-            .collect();
-        let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
-        // SAFETY: The snapshot is a kernel handle, owned and closed here.
-        let snapshot = unsafe { OwnedHandle::from_raw_handle(raw.0) };
-        let list = HANDLE(snapshot.as_raw_handle());
-        let mut entry = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut processes = Vec::new();
-        let mut more = unsafe { Process32FirstW(list, &mut entry) }.is_ok();
-        while more {
-            let len = entry
-                .szExeFile
-                .iter()
-                .position(|&unit| unit == 0)
-                .unwrap_or(entry.szExeFile.len());
-            if String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase() == name {
-                let pid = entry.th32ProcessID;
-                if protected_pid(pid, own, shell) {
-                    return None;
-                }
-                // A same-named process that cannot be opened could be the app
-                // under another account: refuse the whole action.
-                let raw = unsafe {
-                    OpenProcess(
-                        PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE,
-                        false,
-                        pid,
-                    )
-                }
-                .ok()?;
-                // SAFETY: OpenProcess transferred one valid, uniquely owned handle.
-                let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
-                let mut critical = BOOL::default();
-                unsafe { IsProcessCritical(raw, &mut critical) }.ok()?;
-                if critical.as_bool() {
-                    return None;
-                }
-                let mut image = [0u16; 1024];
-                let mut len = image.len() as u32;
-                unsafe {
-                    QueryFullProcessImageNameW(
-                        raw,
-                        PROCESS_NAME_WIN32,
-                        PWSTR(image.as_mut_ptr()),
-                        &mut len,
-                    )
-                }
-                .ok()?;
-                let image = String::from_utf16_lossy(&image[..len as usize]);
-                // Another program with the same file name in another folder.
-                if tracker::normalize_id(&image) == app {
-                    if shared_host(&image)
-                        || image
-                            .rsplit('\\')
-                            .next()
-                            .is_some_and(|name| name.eq_ignore_ascii_case("explorer.exe"))
-                        || shared.contains(&pid)
-                    {
-                        return None;
-                    }
-                    processes.push((pid, handle));
-                }
-            }
-            more = unsafe { Process32NextW(list, &mut entry) }.is_ok();
-        }
-        if processes.is_empty() {
-            return None;
-        }
-        Some(Self {
-            processes,
-            windows: Vec::new(),
-        })
-    }
-
     fn includes(&self, current: &[(isize, u32)]) -> bool {
         !current.iter().any(|&(window, pid)| {
             self.processes.iter().any(|(target, _)| *target == pid)
@@ -319,11 +217,10 @@ impl PreparedEndTask {
             if unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0 {
                 continue;
             }
-            if !self.windows.is_empty()
-                && !self
-                    .windows
-                    .iter()
-                    .any(|&(window, owner)| owner == *pid && window_pid(window) == *pid)
+            if !self
+                .windows
+                .iter()
+                .any(|&(window, owner)| owner == *pid && window_pid(window) == *pid)
             {
                 return Err(denied());
             }
@@ -506,6 +403,23 @@ mod tests {
                     )?;
                     let _ = ShowWindow(added, SW_SHOWNOACTIVATE);
                 },
+                // As an app that hid its main window in the notification area.
+                "tray" => unsafe {
+                    CreateWindowExW(
+                        WS_EX_APPWINDOW,
+                        windows::core::w!("STATIC"),
+                        windows::core::w!("Muelle tray window test"),
+                        WS_OVERLAPPEDWINDOW,
+                        -32000,
+                        -32000,
+                        160,
+                        120,
+                        None,
+                        None,
+                        None,
+                        None,
+                    )?;
+                },
                 _ => {}
             }
             println!("MUELLE_END_TASK_FIXTURE OK");
@@ -554,6 +468,36 @@ mod tests {
         );
         assert!(victim.child.try_wait()?.is_some());
         assert!(peer.child.try_wait()?.is_none());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Terminates only a test-owned child process"]
+    fn native_end_task_finds_an_app_in_the_tray_by_its_hidden_main_window()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut victim = Fixture::spawn()?;
+        let app = Fixture::app()?;
+        let pid = victim.child.id();
+        let hidden = || -> Vec<isize> {
+            tracker::hidden_main_windows(&app)
+                .into_iter()
+                .filter(|&window| window_pid(window) == pid)
+                .collect()
+        };
+        // Running, but with nothing that an app hides: it may be at work.
+        assert!(hidden().is_empty());
+        victim.command("tray")?;
+        let started = std::time::Instant::now();
+        let windows = hidden();
+        println!("hidden windows read in {:?}", started.elapsed());
+        assert_eq!(windows.len(), 1);
+        let prepared = PreparedEndTask::capture(&app, &windows, &[]).ok_or("capture failed")?;
+        prepared.terminate()?;
+        assert_eq!(
+            unsafe { WaitForSingleObject(HANDLE(victim.child.as_raw_handle()), 2_000) },
+            WAIT_OBJECT_0
+        );
+        assert!(hidden().is_empty());
         Ok(())
     }
 
@@ -669,12 +613,5 @@ mod tests {
         assert!(shared_host(r"C:\Windows\System32\RuntimeBroker.exe"));
         assert!(!shared_host(r"C:\Apps\chat.exe"));
         assert!(PreparedEndTask::capture("closed", &[], &[]).is_none());
-        assert!(PreparedEndTask::capture_processes("closed", &[]).is_none());
-        assert!(
-            PreparedEndTask::capture_processes(r"c:\no such folder\muelle-no-such-app.exe", &[])
-                .is_none()
-        );
-        assert!(PreparedEndTask::capture_processes("shell:AppsFolder\\App_1!App", &[]).is_none());
-        assert!(PreparedEndTask::capture_processes("browser:profile:Default", &[]).is_none());
     }
 }

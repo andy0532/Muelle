@@ -729,9 +729,7 @@ impl App {
             Role::App => self.click_app_on(id, Some(screen)),
             Role::Start => Some(self.open_start(self.mirror_start_anchor(hwnd))),
             Role::Window => window_of(&id).and_then(|w| self.activating(vec![w])),
-            Role::Folder | Role::PinnedFolder | Role::Trash | Role::Shortcuts => {
-                Some(Outside::Open(id))
-            }
+            Role::Folder | Role::PinnedFolder | Role::Trash => Some(Outside::Open(id)),
             Role::Separator => None,
             Role::Group => {
                 let member = entry

@@ -64,6 +64,9 @@ pub fn card_length(widget: DockWidget, icon: f32, edge: DockEdge, sizes: Sizes) 
         (DockWidget::Usage, true) => 1.8,
         (DockWidget::Usage, false) if short => 2.6,
         (DockWidget::Usage, false) => 5.0,
+        // The same whatever the number of accessories.
+        (DockWidget::Accessories, true) => 1.8,
+        (DockWidget::Accessories, false) => 2.7,
         (DockWidget::Monitor, true) => 2.1,
         // Without the network's speeds.
         (DockWidget::Monitor, false) if short => 2.75,

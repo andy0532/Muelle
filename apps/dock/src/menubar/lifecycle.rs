@@ -3,6 +3,7 @@
 
 use anyhow::Result;
 use muelle_shell::{
+    accessories::Snapshot as AccessorySnapshot,
     app_badges::ToastSummary,
     appbar::AppBar,
     status::{self, AudioWatch, Network, NetworkWatch, Privacy, TaskbarButtons},
@@ -42,10 +43,9 @@ use crate::{
 };
 
 use super::{
-    ACCESSORIES_CHANGED, APPBAR_CALLBACK, AUDIO_CHANGED, AUDIO_TICK_PENDING, AccessoryReading,
-    BLUETOOTH_CHANGED, HEIGHT, Island, Look, MEDIA_CHANGED, MenuBar, MenuBarWidgets, Mirror,
-    REGISTRY_CHANGED, STATUS_CHANGED, Span, Status, TRAY_CHANGED, TRAY_REGISTRY_CHANGED,
-    accessory_readings, keyboard, shelf_panel,
+    ACCESSORIES_CHANGED, APPBAR_CALLBACK, AUDIO_CHANGED, AUDIO_TICK_PENDING, BLUETOOTH_CHANGED,
+    HEIGHT, Island, Look, MEDIA_CHANGED, MenuBar, MenuBarWidgets, Mirror, REGISTRY_CHANGED,
+    STATUS_CHANGED, Span, Status, TRAY_CHANGED, TRAY_REGISTRY_CHANGED, keyboard, shelf_panel,
     window::{ISLAND_HOOK_WINDOW, bar_proc, mirror_proc, set_hit_zones},
 };
 
@@ -828,9 +828,9 @@ impl MenuBar {
         }
     }
 
-    /// What the accessories have left, for the Dock's status card, and whether
-    /// that card wants it.
-    pub(crate) fn share_accessories(&mut self, shared: bool) -> [Option<AccessoryReading>; 3] {
+    /// What the accessories have left, for the Dock's cards, and whether they
+    /// want it.
+    pub(crate) fn share_accessories(&mut self, shared: bool) -> Arc<AccessorySnapshot> {
         if self.accessories_shared != shared {
             self.accessories_shared = shared;
             if let Some(monitor) = &self.accessories {
@@ -839,7 +839,8 @@ impl MenuBar {
         }
         self.accessories
             .as_ref()
-            .map_or([None; 3], |monitor| accessory_readings(&monitor.snapshot()))
+            .map(accessories::Monitor::snapshot)
+            .unwrap_or_default()
     }
 
     pub fn accessories_changed(&mut self, gfx: &Gfx) -> Result<()> {

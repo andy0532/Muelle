@@ -1014,6 +1014,13 @@ export function App() {
                   />
                 </Row>
                 <DockQuoteRows t={t} config={config} update={update} />
+                <Row icon={<DockCardIcon widget="accessories" config={config} />} label={t.accessoryBattery} hint={t.dockAccessoriesHint}>
+                  <Toggle
+                    label={t.accessoryBattery}
+                    checked={config.dockAccessories ?? false}
+                    onChange={(dockAccessories) => update({ dockAccessories })}
+                  />
+                </Row>
                 <Row icon={<DockCardIcon widget="status" config={config} />} label={t.dockStatus} hint={t.dockStatusHint}>
                   <Toggle
                     label={t.dockStatus}
@@ -1021,7 +1028,7 @@ export function App() {
                     onChange={(dockStatus) => update({ dockStatus })}
                   />
                 </Row>
-                <SubRow label={t.accessoryBattery} hint={t.accessoryBatteryHint} open={config.dockStatus ?? false}>
+                <SubRow label={t.accessoryBattery} hint={t.accessoryBatteryHint} open={(config.dockStatus ?? false) && !config.dockAccessories}>
                   <Toggle
                     label={t.accessoryBattery}
                     checked={config.accessoryBattery ?? false}
@@ -1049,16 +1056,9 @@ export function App() {
               </Card>
               <Card>
                 <Row icon={<SettingIcon name="folder" />} label={t.shortcutsFolder} hint={config.shortcutsFolder ?? t.shortcutsFolderHint}>
-                  <div className="push-group">
-                    {config.shortcutsFolder ? (
-                      <button type="button" className="push" onClick={() => update({ shortcutsFolder: null })}>
-                        {t.shortcutsFolderRemove}
-                      </button>
-                    ) : null}
-                    <button type="button" className="push" onClick={chooseFolder}>
-                      {t.shortcutsFolderChoose}
-                    </button>
-                  </div>
+                  <button type="button" className="push" onClick={chooseFolder}>
+                    {t.shortcutsFolderChoose}
+                  </button>
                 </Row>
               </Card>
             </>

@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Appearance, ClockFormat, DEFAULT_ICON_TILE_SCALE, DOCK_EDGE_GAP_RANGE, DOCK_WINDOW_GAP_RANGE,
     DockApps, DockAutoHideSpeed, DockDensity, DockGroup, DockPosition, DockWidget, ExplorerIcon,
-    GenieSpeed, ICON_SIZE_RANGE, ICON_TILE_SCALE_RANGE, IconPlate, IconTileStyle, IslandPosition,
-    IslandStyle, MAX_ICON_TILE_COLORS, MAX_MAGNIFIED_SIZE, MAX_QUOTE_CHARS, MAX_QUOTES,
-    MascotCharacter, MenuBarIcon, PinnedFolder, PlayerStyle, QuoteChange, SearchConfig, StartIcon,
-    UsageGauge, UsageGrouping, WeatherCity, WeatherLocation, WeatherLocationMode, WeatherStyle,
-    WeatherTemperatureUnit, WindowPreviews,
+    FolderSort, FolderView, GenieSpeed, ICON_SIZE_RANGE, ICON_TILE_SCALE_RANGE, IconPlate,
+    IconTileStyle, IslandPosition, IslandStyle, MAX_ICON_TILE_COLORS, MAX_MAGNIFIED_SIZE,
+    MAX_QUOTE_CHARS, MAX_QUOTES, MascotCharacter, MenuBarIcon, PinnedFolder, PlayerStyle,
+    QuoteChange, SearchConfig, StartIcon, UsageGauge, UsageGrouping, WeatherCity, WeatherLocation,
+    WeatherLocationMode, WeatherStyle, WeatherTemperatureUnit, WindowPreviews,
 };
 
 pub const CURRENT_VERSION: u32 = 1;
@@ -284,6 +284,10 @@ pub struct Config {
     /// One of the user's own phrases (`quotes`) as a card in the Dock (issue
     /// #320), apart from the menu bar's. Off by default.
     pub dock_quote: bool,
+    /// The connected accessories' charge as a card in the Dock (issue #339),
+    /// apart from the menu bar's (`accessory_battery`). Off by default; it
+    /// shows while one tells its charge.
+    pub dock_accessories: bool,
     /// The order of the cards at the Dock's end, as dragged there. See
     /// `Config::dock_widgets`.
     pub dock_widget_order: Vec<DockWidget>,
@@ -337,9 +341,8 @@ pub struct Config {
     /// A theme of its own for the menu bar and its menus and panels (issue
     /// #54). `None`, the default, gives it the dock's `appearance`.
     pub menu_bar_appearance: Option<Appearance>,
-    /// A folder shown at the right of the dock whose contents open as a
-    /// menu, with a submenu for each folder inside, like a Windows 10 taskbar
-    /// toolbar. Only one: the user arranges the folder as they like.
+    /// A folder that Settings adds to `pinned_folders`, or the one chosen
+    /// before both were the same (issue #348): `sanitized` moves it there.
     pub shortcuts_folder: Option<String>,
     /// Folders pinned to the dock's right section that open as macOS-style stacks (issue #176).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -401,6 +404,7 @@ impl Config {
                 DockWidget::Monitor => self.dock_system_monitor,
                 DockWidget::Shelf => self.dock_shelf,
                 DockWidget::Quote => self.dock_quote && !self.quotes.is_empty(),
+                DockWidget::Accessories => self.dock_accessories,
                 DockWidget::Status => self.dock_status,
                 DockWidget::Unknown => false,
             };
@@ -512,10 +516,22 @@ impl Config {
             .map(|(id, value)| (id, value.to_ascii_lowercase()))
             .take(MAX_ICON_TILE_COLORS)
             .collect();
-        self.shortcuts_folder = self
-            .shortcuts_folder
-            .map(|folder| folder.trim().to_owned())
-            .filter(|folder| !folder.is_empty());
+        // First, where it was, and as the menu it opened.
+        if let Some(path) = self.shortcuts_folder.take() {
+            let plain = |path: &str| path.trim().trim_end_matches(['\\', '/']).to_lowercase();
+            if self
+                .pinned_folders
+                .iter()
+                .all(|folder| plain(&folder.path) != plain(&path))
+            {
+                let folder = PinnedFolder {
+                    path,
+                    view: FolderView::List,
+                    sort: FolderSort::Name,
+                };
+                self.pinned_folders.insert(0, folder);
+            }
+        }
         let mut seen_folders = std::collections::HashSet::new();
         self.pinned_folders = self
             .pinned_folders
@@ -712,6 +728,7 @@ impl Default for Config {
             dock_system_monitor: false,
             dock_shelf: false,
             dock_quote: false,
+            dock_accessories: false,
             dock_status: false,
             dock_widget_order: DockWidget::ALL.to_vec(),
             menu_bar_tray_order: Vec::new(),

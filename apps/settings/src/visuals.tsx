@@ -283,6 +283,7 @@ function BarStrip({ children }: { children: ReactNode }) {
 const BAR_ICONS = {
   mouse: <><rect x="6" y="2.5" width="12" height="19" rx="6" /><path d="M12 2.5v6" /></>,
   headset: <><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3.5" y="13" width="3.5" height="6" rx="1.5" /><rect x="17" y="13" width="3.5" height="6" rx="1.5" /><path d="M18.8 19c0 2-2 3-5 3" /><circle cx="12.5" cy="22" r="1.4" /></>,
+  keyboard: <><rect x="2" y="6" width="20" height="12" rx="2.5" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" /></>,
   bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
   start: <><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>,
 } satisfies Record<string, ReactNode>;
@@ -382,7 +383,7 @@ export function HidingPreview({ mode, target, wallpaper }: { mode: HidingMode; t
 /** The cards in the order the Dock shows them (`Config::dock_widgets`): the
  * saved order, then any card it lacks where that card first appears. */
 export function dockWidgets(saved: readonly string[] | undefined): DockWidget[] {
-  const all: DockWidget[] = ["clock", "weather", "media", "usage", "monitor", "shelf", "quote", "status"];
+  const all: DockWidget[] = ["clock", "weather", "media", "usage", "monitor", "shelf", "quote", "accessories", "status"];
   const order = (saved ?? []).filter((w, i, list): w is DockWidget => all.includes(w as DockWidget) && list.indexOf(w) === i);
   all.forEach((w, i) => { if (!order.includes(w)) order.splice(Math.min(i, order.length), 0, w); });
   return order;
@@ -408,7 +409,7 @@ export function WeatherStylePreview({ style, wallpaper }: { style: WeatherStyle;
 
 /** Width of each mini card, for `DockCardsPreview` to fit them all. */
 const MINI_CARD_WIDTH: Record<DockWidget, number> = {
-  clock: 66, weather: 136, media: 140, usage: 128, monitor: 146, shelf: 78, quote: 112, status: 92,
+  clock: 66, weather: 136, media: 140, usage: 128, monitor: 146, shelf: 78, quote: 112, accessories: 92, status: 92,
 };
 
 function MiniClock({ locale }: { locale: string }) {
@@ -445,6 +446,12 @@ const MINI_USAGE = <span className="mini-usage">
           <span className="mini-usage-bar"><i data-high={used >= 75 ? "" : undefined} style={{ width: `${used}%` }} /></span>
           <b>{used}%</b>
         </span>
+      ))}
+    </span>;
+
+const MINI_ACCESSORIES = <span className="mini-accessories">
+      {([["mouse", 82], ["headset", 45], ["keyboard", 64]] as const).map(([name, charge]) => (
+        <span key={name}><BarIcon name={name} /><b>{charge}%</b></span>
       ))}
     </span>;
 
@@ -506,6 +513,7 @@ function MiniCard({ widget, config, sampleQuote }: { widget: DockWidget; config:
     case "usage": return MINI_USAGE;
     case "monitor": return MINI_MONITOR;
     case "shelf": return MINI_SHELF;
+    case "accessories": return MINI_ACCESSORIES;
     case "status": return MINI_STATUS;
     case "quote": return <span className="mini-quote" dir="auto"><span>{config.quotes?.[0] ?? sampleQuote}</span></span>;
   }
@@ -523,7 +531,7 @@ export function DockCardsPreview({ config, wallpaper }: { config: Config; wallpa
   const on: Record<DockWidget, boolean | undefined> = {
     clock: config.dockClock, weather: config.weather, media: config.dockMusic, usage: config.dockUsage,
     monitor: config.dockSystemMonitor, shelf: config.dockShelf,
-    quote: config.dockQuote && !!config.quotes?.length, status: config.dockStatus,
+    quote: config.dockQuote && !!config.quotes?.length, accessories: config.dockAccessories, status: config.dockStatus,
   };
   const compact = !!config.weatherCompact;
   const cards = dockWidgets(config.dockWidgetOrder).filter((w) => on[w]);

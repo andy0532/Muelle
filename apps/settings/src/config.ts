@@ -31,7 +31,7 @@ export type GenieSpeed = "normal" | "fast" | "faster";
 /** Which apps open their window previews while hovered. */
 export type WindowPreviews = "always" | "multiple" | "never";
 /** A card at the Dock's end, after the apps. */
-export type DockWidget = "weather" | "clock" | "media" | "usage" | "monitor" | "shelf" | "quote" | "status";
+export type DockWidget = "weather" | "clock" | "media" | "usage" | "monitor" | "shelf" | "quote" | "accessories" | "status";
 export type MascotCharacter =
   | "crab"
   | "cat"
@@ -218,6 +218,8 @@ export interface Config {
   dockUsage?: boolean;
   /** Live system monitor card (CPU, RAM, network speed) in the Dock (issue #314). */
   dockSystemMonitor?: boolean;
+  /** The accessories' charge as a card in the Dock (issue #339). */
+  dockAccessories?: boolean;
   /** Compact system status controls card in the Dock (issue #314). */
   dockStatus?: boolean;
   /** A card that keeps copies of the files dropped on it (issue #314). */
@@ -299,7 +301,7 @@ export interface Config {
   appearance: Appearance;
   /** The menu bar's own theme; null (or missing) gives it the dock's. */
   menuBarAppearance: Appearance | null;
-  /** The folder shown at the right of the dock, whose contents open as a menu. */
+  /** A folder to add to the dock, which keeps it with its other folders; reads back as null. */
   shortcutsFolder: string | null;
   search: SearchConfig;
   menuBarCircle?: boolean;

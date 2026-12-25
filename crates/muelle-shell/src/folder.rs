@@ -16,8 +16,8 @@ use windows::{
                 CoTaskMemFree, CoUninitialize, IDataObject,
             },
             Ole::{
-                DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DoDragDrop,
-                IDropSource, IDropSource_Impl,
+                DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropSource,
+                IDropSource_Impl,
             },
             SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS},
         },
@@ -222,43 +222,28 @@ impl IDropSource_Impl for FileDropSource_Impl {
     }
 }
 
-/// Starts a native OLE drag operation for `path` so the user can drop it onto
-/// Desktop, Explorer, or any other application. Runs a modal OLE loop; never
-/// call while holding dock state borrows.
+/// Starts a native drag of `path`, which the target can copy, move or link, as
+/// from Explorer. See `drag`.
 pub fn drag_file(path: &str) -> windows::core::Result<()> {
-    // SAFETY: OLE/COM is initialized on the dock UI thread; the COM objects
-    // stay alive for the duration of DoDragDrop.
-    unsafe {
-        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
-        let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
-        let source: IDropSource = FileDropSource.into();
-        let mut effect = DROPEFFECT::default();
-        let hr = DoDragDrop(
-            &data,
-            &source,
-            DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK,
-            &mut effect,
-        );
-        if hr.is_ok() || hr == DRAGDROP_S_DROP || hr == DRAGDROP_S_CANCEL {
-            Ok(())
-        } else {
-            Err(windows::core::Error::from(hr))
-        }
-    }
+    drag(path, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK)
 }
 
-/// Starts a native drag of `path` that only lets the target copy it, with the
-/// shell's own drag image (its thumbnail or icon). For files that must stay
-/// where they are, such as the island's shelf. Runs a modal OLE loop; never
-/// call while holding dock state borrows.
+/// Starts a native drag of `path` that only lets the target copy it. For files
+/// that must stay where they are, such as the island's shelf. See `drag`.
 pub fn drag_copy(path: &str) -> windows::core::Result<()> {
+    drag(path, DROPEFFECT_COPY)
+}
+
+/// Drags `path` with the shell's own drag image (its thumbnail or icon). Runs a
+/// modal OLE loop; never call while holding dock state borrows.
+fn drag(path: &str, effects: DROPEFFECT) -> windows::core::Result<()> {
     // SAFETY: OLE/COM is initialized on the dock UI thread; the COM objects
     // stay alive for the duration of SHDoDragDrop.
     unsafe {
         let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
         let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
         let source: IDropSource = FileDropSource.into();
-        SHDoDragDrop(None, &data, &source, DROPEFFECT_COPY).map(|_| ())
+        SHDoDragDrop(None, &data, &source, effects).map(|_| ())
     }
 }
 

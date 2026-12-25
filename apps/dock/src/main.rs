@@ -21,6 +21,7 @@ mod claude;
 mod clock;
 mod desktop_corner;
 mod dock_media;
+mod dock_accessories;
 mod dock_monitor;
 mod dock_notice;
 mod dock_popup;

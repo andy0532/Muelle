@@ -11,7 +11,7 @@ use anyhow::Result;
 use muelle_config::DockWidget;
 use muelle_core::frame::DockEdge;
 use muelle_shell::{
-    accessories::State as AccessoryState,
+    accessories::Kind,
     app_badges::has_unread_toasts,
     launcher,
     status::{self, AudioWatch, NetworkWatch},
@@ -20,32 +20,30 @@ use muelle_shell::{
 };
 use windows::Win32::{
     Foundation::{HWND, POINT, RECT},
-    UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer},
+    UI::WindowsAndMessaging::{GetCursorPos, SetTimer},
 };
 
 use crate::{
-    accessories, bluetooth,
+    bluetooth,
     dock_status::{
         Cell, StatusAction, StatusFace, StatusSnapshot, columns, hit_test,
         volume_popup::{Context as VolumeContext, VolumePopup, VolumePopupEvent},
     },
     menu,
-    menubar::{StatusMenu, accessory_readings},
+    menubar::StatusMenu,
     shell_work::SettingsPage,
     strings,
     weather::{Card, Key, event},
 };
 
 use super::{
-    App, DOCK_ACCESSORIES_TIMER, HIDE_DELAY_MS, HIDE_TIMER, MenuItem, MenuRequest, MenuTarget,
-    Outside, STATUS_ACCESSORIES_CHANGED, STATUS_AUDIO_CHANGED, STATUS_BLUETOOTH_CHANGED,
-    STATUS_NETWORK_CHANGED, STATUS_REGISTRY_CHANGED,
+    App, HIDE_DELAY_MS, HIDE_TIMER, MenuItem, MenuRequest, MenuTarget, Outside,
+    STATUS_AUDIO_CHANGED, STATUS_BLUETOOTH_CHANGED, STATUS_NETWORK_CHANGED,
+    STATUS_REGISTRY_CHANGED,
 };
 
 const CMD_SETTINGS: u32 = 1;
 const CMD_HIDE: u32 = 2;
-/// How long after the accessories' reader failed to try again.
-const ACCESSORIES_RETRY_MS: u32 = 60_000;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -57,9 +55,9 @@ pub(super) struct State {
     network: Option<NetworkWatch>,
     privacy_watch: Option<RegistryWatch>,
     settings_watch: Option<RegistryWatch>,
+    /// The search button's setting has a key of its own.
+    search_watch: Option<RegistryWatch>,
     bluetooth: Option<bluetooth::Monitor>,
-    /// Only without a menu bar, which has its own.
-    accessories: Option<accessories::Monitor>,
     snapshot: StatusSnapshot,
     notifications_seen: i64,
     revision: u64,
@@ -106,73 +104,14 @@ impl App {
         }
     }
 
-    /// Reads the accessories' charge: from the menu bar's reader if there is
-    /// a bar, else from its own.
-    pub(super) fn sync_dock_accessories(&mut self) {
-        let wanted = self.config.dock_status && self.config.accessory_battery;
-        let shown = self.dock_status_shows();
-        let readings = if let Some(bar) = &mut self.menubar {
-            self.dock_status.accessories = None;
-            bar.share_accessories(wanted && shown)
-        } else if wanted {
-            if self.dock_status.accessories.is_none() {
-                self.dock_status.accessories = accessories::Monitor::new(
-                    self.input.0 as isize,
-                    STATUS_ACCESSORIES_CHANGED,
-                    shown,
-                )
-                .inspect_err(|error| {
-                    muelle_shell::log::line(&format!("estado del dock (accesorios): {error:#}"));
-                })
-                .ok();
-            }
-            self.dock_status
-                .accessories
-                .as_ref()
-                .map_or([None; 3], |monitor| {
-                    let snapshot = monitor.snapshot();
-                    if snapshot.state == AccessoryState::Unavailable {
-                        // SAFETY: A one-shot timer on our own window.
-                        unsafe {
-                            SetTimer(
-                                Some(self.input),
-                                DOCK_ACCESSORIES_TIMER,
-                                ACCESSORIES_RETRY_MS,
-                                None,
-                            );
-                        }
-                    }
-                    accessory_readings(&snapshot)
-                })
-        } else {
-            self.dock_status.accessories = None;
-            [None; 3]
-        };
-        // One without a figure has nothing to say.
-        let next = readings.map(|reading| {
-            reading
-                .filter(|_| wanted)
-                .and_then(|reading| Some((reading.kind, reading.percent?)))
-        });
-        if self.dock_status.snapshot.accessories != next {
-            self.dock_status.snapshot.accessories = next;
+    pub(super) fn set_status_accessories(&mut self, readings: [Option<(Kind, u8)>; 3]) {
+        if self.dock_status.snapshot.accessories != readings {
+            self.dock_status.snapshot.accessories = readings;
             self.dock_status_updated();
         }
     }
 
-    /// Starts its reader again: it failed, or the computer slept.
-    pub(super) fn restart_dock_accessories(&mut self) -> Result<()> {
-        // SAFETY: A timer on our own window.
-        unsafe {
-            let _ = KillTimer(Some(self.input), DOCK_ACCESSORIES_TIMER);
-        }
-        if self.dock_status.accessories.take().is_some() {
-            self.sync_dock_accessories();
-        }
-        Ok(())
-    }
-
-    fn dock_status_shows(&self) -> bool {
+    pub(super) fn dock_status_shows(&self) -> bool {
         self.dock_status.card.is_some() || self.mirrors_show(DockWidget::Status)
     }
 
@@ -194,6 +133,8 @@ impl App {
             self.dock_status.privacy_watch = status::watch_privacy(hwnd, STATUS_REGISTRY_CHANGED);
             self.dock_status.settings_watch =
                 status::watch_taskbar_settings(hwnd, STATUS_REGISTRY_CHANGED);
+            self.dock_status.search_watch =
+                status::watch_search_settings(hwnd, STATUS_REGISTRY_CHANGED);
             self.dock_status.bluetooth = bluetooth::Monitor::new(hwnd, STATUS_BLUETOOTH_CHANGED)
                 .inspect_err(|error| {
                     muelle_shell::log::line(&format!("estado del dock (bluetooth): {error:#}"));
@@ -205,6 +146,7 @@ impl App {
             self.dock_status.network = None;
             self.dock_status.privacy_watch = None;
             self.dock_status.settings_watch = None;
+            self.dock_status.search_watch = None;
             self.dock_status.bluetooth = None;
             self.suspend_dock_status();
         }
@@ -242,6 +184,7 @@ impl App {
             notifications_silenced: self.notifications_silenced(),
             volume_open: self.dock_status.volume_popup.is_some(),
             accessories: self.dock_status.snapshot.accessories,
+            buttons: status::taskbar_buttons(),
         };
         if self.dock_status.snapshot != next {
             self.dock_status.snapshot = next;
@@ -255,7 +198,7 @@ impl App {
         }
         let volume = self.dock_status.audio.as_mut().and_then(AudioWatch::volume);
         // Another output may be another headset.
-        if let Some(monitor) = &self.dock_status.accessories
+        if let Some(monitor) = &self.dock_accessories.monitor
             && self
                 .dock_status
                 .audio
@@ -291,16 +234,22 @@ impl App {
         if let Some(watch) = &mut self.dock_status.settings_watch {
             watch.arm();
         }
+        if let Some(watch) = &mut self.dock_status.search_watch {
+            watch.arm();
+        }
         if !self.config.dock_status {
             return Ok(());
         }
         let privacy = status::privacy();
         let battery_percentage = status::battery_percentage_enabled();
+        let buttons = status::taskbar_buttons();
         if self.dock_status.snapshot.privacy != privacy
             || self.dock_status.snapshot.battery_percentage != battery_percentage
+            || self.dock_status.snapshot.buttons != buttons
         {
             self.dock_status.snapshot.privacy = privacy;
             self.dock_status.snapshot.battery_percentage = battery_percentage;
+            self.dock_status.snapshot.buttons = buttons;
             self.dock_status_updated();
         }
         Ok(())
@@ -345,18 +294,9 @@ impl App {
     }
 
     pub(super) fn sync_dock_status(&mut self) {
-        let before = self.dock_status_shows();
         self.sync_main_status();
         self.sync_mirror_card(DockWidget::Status);
-        let shown = self.dock_status_shows();
-        if shown != before {
-            // Read only while someone can see them.
-            if let Some(monitor) = &self.dock_status.accessories {
-                monitor.set_visible(shown);
-            } else if let Some(bar) = &mut self.menubar {
-                bar.share_accessories(shown && self.config.accessory_battery);
-            }
-        }
+        self.watch_dock_accessories();
         // Keep the open volume popup by the speaker if the Dock moved.
         if self.dock_status.volume_popup.is_none() {
             return;
@@ -732,6 +672,18 @@ impl App {
                 StatusAction::Camera => {
                     self.dock_status.volume_popup = None;
                     let _ = launcher::open_from("ms-settings:privacy-webcam", origin);
+                }
+                StatusAction::Search => {
+                    self.dock_status.volume_popup = None;
+                    crate::search_worker::open();
+                }
+                StatusAction::TaskView => {
+                    self.dock_status.volume_popup = None;
+                    launcher::open_task_view();
+                }
+                StatusAction::Widgets => {
+                    self.dock_status.volume_popup = None;
+                    launcher::open_widgets();
                 }
             }
             return Ok(None);

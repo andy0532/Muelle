@@ -42,6 +42,25 @@ fn record_created_window(pending: &mut Vec<isize>, hwnd: isize) {
     pending.push(hwnd);
 }
 
+/// The windows of `created` to look at again in the next `sync`: the frames of
+/// Store apps that are not on screen yet.
+fn still_opening(
+    created: &[isize],
+    windows: &[TrackedWindow],
+    is_app_frame: impl Fn(isize) -> bool,
+) -> Vec<isize> {
+    created
+        .iter()
+        .copied()
+        .filter(|&hwnd| windows.iter().all(|window| window.hwnd != hwnd) && is_app_frame(hwnd))
+        .collect()
+}
+
+fn pinned_only(mut apps: Vec<String>, roster: &Roster) -> Vec<String> {
+    apps.retain(|id| roster.is_pinned(id));
+    apps
+}
+
 /// Ends launching bounces at the current hop's landing once their app has a
 /// window on screen: one in the notification area is running without any.
 fn finish_launching_bounces(
@@ -965,6 +984,9 @@ impl App {
             .map(|window| window.hwnd)
             .collect();
         let attention_changed = self.read_windows();
+        // Windows announces a Store app's window about half a second before
+        // showing it: wait for it, or the app would never bounce (issue #341).
+        self.pending_created = still_opening(&created, &self.windows, tracker::is_app_frame);
         let displays_changed = self.sync_display_apps();
         self.sync_preview()?;
         let windows = &self.windows;
@@ -1002,9 +1024,10 @@ impl App {
         let pin_explorer = self.config.pin_explorer;
         let icons = &self.icons;
         let names = &self.names;
-        // An app that only hid its window is still open: it keeps its icon
-        // and its dot.
-        let hidden = self.tracker.hidden_apps();
+        // A pinned app that only hid its window is still open and keeps its
+        // dot. One that is not pinned leaves the dock, as when it closes: its
+        // place is the notification area (issue #343).
+        let hidden = pinned_only(self.tracker.hidden_apps(), &self.roster);
         let mut changed = refined
             | self.roster.sync_with_recent(
                 self.windows
@@ -1308,7 +1331,8 @@ mod external_launch_tests {
     use muelle_shell::tracker::TrackedWindow;
 
     use super::{
-        MAX_PENDING_CREATED, finish_launching_bounces, newly_launched_apps, record_created_window,
+        MAX_PENDING_CREATED, finish_launching_bounces, newly_launched_apps, pinned_only,
+        record_created_window, still_opening,
     };
     use crate::app::Bounce;
 
@@ -1474,6 +1498,34 @@ mod external_launch_tests {
         assert_eq!(bounces[tray].until, Some(2.0 * bounce::HOP_SECONDS));
         assert_eq!(bounces[attention].until, Some(3.0 * bounce::HOP_SECONDS));
         assert_eq!(bounces[cold].until, Some(bounce::HOP_SECONDS));
+    }
+
+    #[test]
+    fn a_store_app_bounces_once_its_window_is_on_screen() {
+        let calculator = "shell:AppsFolder\\Calculator!App";
+        let is_frame = |hwnd| hwnd == 1;
+        let roster = Roster::new(Vec::new(), Vec::new());
+        // Announced, not shown yet. Window 2 is a helper that never will be.
+        let pending = still_opening(&[1, 2], &[], is_frame);
+        assert_eq!(pending, vec![1]);
+        let shown = [win(1, calculator)];
+        assert_eq!(
+            newly_launched_apps(&pending, &shown, &roster, &HashMap::new()),
+            vec![calculator.to_owned()]
+        );
+        assert!(still_opening(&pending, &shown, is_frame).is_empty());
+    }
+
+    #[test]
+    fn an_unpinned_app_that_hides_its_window_leaves_the_dock() {
+        let (pinned, unpinned) = ("c:\\pinned.exe", "c:\\unpinned.exe");
+        let mut roster = Roster::new(vec![pinned.into()], Vec::new());
+        roster.sync([pinned, unpinned]);
+        let hidden = pinned_only(vec![pinned.into(), unpinned.into()], &roster);
+        roster.sync(hidden.iter().map(String::as_str));
+        assert!(roster.is_running(pinned));
+        assert!(!roster.is_running(unpinned));
+        assert_eq!(roster.recent(), [unpinned.to_owned()]);
     }
 
     #[test]

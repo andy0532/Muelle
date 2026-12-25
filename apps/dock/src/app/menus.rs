@@ -3,7 +3,7 @@
 use std::{sync::atomic::Ordering, thread};
 
 use anyhow::Result;
-use muelle_config::{FolderSort, FolderView};
+use muelle_config::{DockPosition, FolderSort, FolderView};
 use muelle_core::{layout::Rect, magnify::magnify};
 use muelle_shell::{end_task::PreparedEndTask, folder, jumplist, launcher, pins, tracker};
 use windows::Win32::Foundation::{HWND, POINT};
@@ -21,19 +21,16 @@ use super::{
     CMD_FOLDER_SORT_ADDED, CMD_FOLDER_SORT_KIND, CMD_FOLDER_SORT_MODIFIED, CMD_FOLDER_SORT_NAME,
     CMD_FOLDER_VIEW_FAN, CMD_FOLDER_VIEW_GRID, CMD_FOLDER_VIEW_LIST, CMD_FORGET_RECENT,
     CMD_HIDE_FIXED, CMD_ICON_COLOR, CMD_JUMP, CMD_OPEN, CMD_PINNED_FOLDER_REMOVE, CMD_QUIT_APP,
-    CMD_QUIT_DOCK, CMD_REMOVE_FOLDER, CMD_REMOVE_SEPARATOR, CMD_REVEAL, CMD_RUN_AS_ADMIN,
-    CMD_SETTINGS, CMD_START_APPS, CMD_START_COMPUTER_MANAGEMENT, CMD_START_DESKTOP,
-    CMD_START_DEVICE_MANAGER, CMD_START_DISK_MANAGEMENT, CMD_START_EVENT_VIEWER,
-    CMD_START_MOBILITY, CMD_START_NETWORK, CMD_START_RUN, CMD_START_SHELL, CMD_START_SHELL_ADMIN,
-    CMD_START_SYSTEM, CMD_TASK_MANAGER, CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW,
-    CMD_WINDOWS_SETTINGS, MAIN_WINDOW, MENU_TITLE_CHARS, MENU_WINDOWS, MenuRequest, MenuTarget,
-    Outside, Role, Stage,
+    CMD_QUIT_DOCK, CMD_REMOVE_SEPARATOR, CMD_REVEAL, CMD_RUN_AS_ADMIN, CMD_SETTINGS,
+    CMD_START_APPS, CMD_START_COMPUTER_MANAGEMENT, CMD_START_DESKTOP, CMD_START_DEVICE_MANAGER,
+    CMD_START_DISK_MANAGEMENT, CMD_START_EVENT_VIEWER, CMD_START_MOBILITY, CMD_START_NETWORK,
+    CMD_START_RUN, CMD_START_SHELL, CMD_START_SHELL_ADMIN, CMD_START_SYSTEM, CMD_TASK_MANAGER,
+    CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, CMD_WINDOWS_SETTINGS, MAIN_WINDOW,
+    MENU_TITLE_CHARS, MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
     events::menu_bar_refresh,
     icon_tiles,
     lifecycle::{main_window, request_quit},
-    preferences::{
-        explorer_id, fixed_item_preference, forget_shortcuts_folder, hide_fixed_item, save_settings,
-    },
+    preferences::{explorer_id, fixed_item_preference, hide_fixed_item, save_settings},
     shorten, system_menu, window_of, with_app, with_app_then,
 };
 
@@ -337,10 +334,6 @@ impl App {
 
     /// The shortcuts folder's menu, above its icon. The label hides while
     /// the menu is open, as for the context menu.
-    pub(super) fn folder_menu(&mut self, folder: String) -> Result<Option<Outside>> {
-        self.folder_menu_sorted(folder, FolderSort::Name)
-    }
-
     pub(super) fn folder_menu_sorted(
         &mut self,
         folder: String,
@@ -578,26 +571,16 @@ impl App {
         let t = text();
         let mut items = Vec::new();
         let mut jump = Vec::new();
-        // An app whose window was closed may still be open in the notification
-        // area: with a hidden main window or only as a running process.
-        let closed_to_tray = role == Role::App
-            && id != explorer_id()
-            && windows.is_empty()
-            && self.windows_of_on(id, None).is_empty();
-        let hidden = if closed_to_tray {
+        // An app that hid its window is still open, in the notification area. A
+        // mere process of it says nothing: it may be working in the background.
+        let hidden = if role == Role::App && self.windows_of_on(id, None).is_empty() {
             tracker::hidden_main_windows(id)
         } else {
             Vec::new()
         };
-        let still_open = closed_to_tray
-            && (!hidden.is_empty() || self.roster.is_running(id) || tracker::is_running(id));
         let end_task = if role == Role::App && id != explorer_id() {
-            if windows.is_empty() {
-                PreparedEndTask::capture(id, &hidden, &self.windows)
-                    .or_else(|| PreparedEndTask::capture_processes(id, &self.windows))
-            } else {
-                PreparedEndTask::capture(id, windows, &self.windows)
-            }
+            let open = if hidden.is_empty() { windows } else { &hidden };
+            PreparedEndTask::capture(id, open, &self.windows)
         } else {
             None
         };
@@ -679,9 +662,13 @@ impl App {
                     items.push(MenuItem::action(CMD_RUN_AS_ADMIN, t.run_as_admin));
                     items.push(MenuItem::action(CMD_REVEAL, t.show_in_explorer));
                 }
-                if !windows.is_empty() || still_open {
+                if !windows.is_empty() || !hidden.is_empty() {
                     items.push(MenuItem::Separator);
-                    items.push(MenuItem::action(CMD_QUIT_APP, t.quit_app));
+                    // Asked to close again, an app that hides its window
+                    // would only hide it: that one can just be ended.
+                    if !windows.is_empty() {
+                        items.push(MenuItem::action(CMD_QUIT_APP, t.quit_app));
+                    }
                     if id != explorer_id() {
                         items.push(MenuItem::Action {
                             command: CMD_END_TASK,
@@ -726,9 +713,13 @@ impl App {
                 let current_sort = self
                     .pinned_folder(id)
                     .map_or(FolderSort::Name, |folder| folder.sort);
+                // As on macOS, a dock at a side has no fan: it opens as a grid.
+                let has_fan = self.config.dock_position == DockPosition::Bottom;
                 let current_view = self
                     .pinned_folder(id)
-                    .map_or(FolderView::Grid, |folder| folder.view);
+                    .map(|folder| folder.view)
+                    .filter(|view| has_fan || *view != FolderView::Fan)
+                    .unwrap_or_default();
                 items.push(MenuItem::Header(t.folder_sort_by.into()));
                 for (cmd, label, sort) in [
                     (CMD_FOLDER_SORT_NAME, t.folder_sort_name, FolderSort::Name),
@@ -759,6 +750,9 @@ impl App {
                     (CMD_FOLDER_VIEW_FAN, t.folder_view_fan, FolderView::Fan),
                     (CMD_FOLDER_VIEW_LIST, t.folder_view_list, FolderView::List),
                 ] {
+                    if view == FolderView::Fan && !has_fan {
+                        continue;
+                    }
                     items.push(MenuItem::Action {
                         command: cmd,
                         label: label.into(),
@@ -773,13 +767,6 @@ impl App {
                     CMD_PINNED_FOLDER_REMOVE,
                     t.remove_from_dock,
                 ));
-            }
-            // The folder is chosen in Settings, so changing it opens them.
-            Role::Shortcuts => {
-                items.push(MenuItem::action(CMD_OPEN, t.open));
-                items.push(MenuItem::action(CMD_SETTINGS, t.change_folder));
-                items.push(MenuItem::Separator);
-                items.push(MenuItem::action(CMD_REMOVE_FOLDER, t.remove_from_dock));
             }
             Role::Trash => {
                 items.push(MenuItem::action(CMD_OPEN, t.open));
@@ -837,6 +824,9 @@ impl App {
         }
         if matches!(&target, MenuTarget::Quote) {
             return self.dock_quote_command(command, point);
+        }
+        if matches!(&target, MenuTarget::Accessories) {
+            return self.dock_accessories_command(command, point);
         }
         if matches!(&target, MenuTarget::Usage) {
             return self.dock_usage_command(command, point);
@@ -922,14 +912,6 @@ impl App {
                 }
                 None
             }
-            CMD_REMOVE_FOLDER => {
-                if let Err(error) = forget_shortcuts_folder(&self.config) {
-                    eprintln!("muelle: {error}");
-                }
-                self.config.shortcuts_folder = None;
-                self.refresh()?;
-                None
-            }
             CMD_PINNED_FOLDER_REMOVE => {
                 self.unpin_folder(&id)?;
                 None
@@ -990,22 +972,8 @@ impl App {
             CMD_RUN_AS_ADMIN => Some(Outside::OpenAsAdmin(id)),
             CMD_REVEAL => Some(Outside::Reveal(id)),
             CMD_QUIT_APP => {
-                if windows.is_empty() {
-                    let mut targets = tracker::hidden_main_windows(&id);
-                    if targets.is_empty() {
-                        targets = self.windows_of_on(&id, None);
-                    }
-                    if targets.is_empty() {
-                        // Nothing is left to ask to close: end the background processes.
-                        end_task.map(Outside::EndTask)
-                    } else {
-                        launcher::close(&targets);
-                        None
-                    }
-                } else {
-                    launcher::close(&windows);
-                    None
-                }
+                launcher::close(&windows);
+                None
             }
             CMD_END_TASK => end_task.map(Outside::EndTask),
             CMD_EMPTY_BIN => Some(Outside::EmptyBin),

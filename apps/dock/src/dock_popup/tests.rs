@@ -3,7 +3,7 @@ use muelle_config::DockWidget;
 use muelle_core::frame::DockEdge;
 use muelle_shell::{
     accessories::Kind,
-    status::{Network, Privacy, Volume},
+    status::{Network, Privacy, TaskbarButtons, Volume},
     system::Battery,
 };
 use windows::Win32::{
@@ -65,6 +65,12 @@ fn status(full: bool) -> StatusSnapshot {
             saver: false,
         }),
         input: Some("ES".to_owned()),
+        // With a search box in the taskbar there is no search button.
+        buttons: TaskbarButtons {
+            search: false,
+            task_view: true,
+            widgets: true,
+        },
         ..StatusSnapshot::default()
     };
     if !full {
@@ -83,6 +89,10 @@ fn status(full: bool) -> StatusSnapshot {
             Some((Kind::Headset, 100)),
             Some((Kind::Keyboard, 5)),
         ],
+        buttons: TaskbarButtons {
+            search: true,
+            ..plain.buttons
+        },
         ..plain
     }
 }

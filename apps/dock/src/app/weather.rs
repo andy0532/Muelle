@@ -196,6 +196,7 @@ impl App {
         self.sync_dock_monitor();
         self.sync_dock_shelf();
         self.sync_dock_quote();
+        self.sync_dock_accessories_card();
         self.sync_dock_status();
         // Compare borrowed labels on the render path; clone only on a setting change.
         let changed = self
@@ -845,6 +846,7 @@ impl App {
         self.dock_monitor_after_menu(pointer);
         self.dock_shelf_after_menu(pointer);
         self.dock_quote_after_menu(pointer);
+        self.dock_accessories_after_menu(pointer);
         self.mirror_cards_after_menu(pointer);
         self.dock_status_after_menu(pointer);
         self.weather.hovering = self

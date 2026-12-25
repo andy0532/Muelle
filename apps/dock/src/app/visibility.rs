@@ -145,6 +145,7 @@ impl App {
                 || self.dock_monitor_holds_open()
                 || self.dock_shelf_holds_open()
                 || self.dock_quote.hovering
+                || self.dock_accessories.hovering
                 || self.dock_status_holds_open()
                 || self.menu_open
                 || self.start_open

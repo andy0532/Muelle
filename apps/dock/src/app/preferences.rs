@@ -162,17 +162,6 @@ pub(super) fn save_dock_config(
     Ok(saved)
 }
 
-/// Takes the shortcuts folder out of the dock. Only that preference changes
-/// on disk: Settings owns the others and may have changed them since.
-pub(super) fn forget_shortcuts_folder(config: &Config) -> Result<()> {
-    muelle_config::update(&muelle_config::default_path(), |saved| {
-        let mut saved = saved.unwrap_or_else(|| config.clone());
-        saved.shortcuts_folder = None;
-        Ok(saved)
-    })?;
-    Ok(())
-}
-
 /// Persists only the dock-owned `pinned_folders` list without overwriting
 /// preferences owned by Settings.
 pub(super) fn save_pinned_folders(config: &Config) {
@@ -751,7 +740,10 @@ mod dock_preferences_tests {
         )));
         let initial = Config {
             pinned: vec!["editor".into()],
-            shortcuts_folder: Some("C:\\Projects".into()),
+            pinned_folders: vec![muelle_config::PinnedFolder {
+                path: "C:\\Projects".into(),
+                ..Default::default()
+            }],
             mascot: false,
             ..Config::default()
         };
@@ -763,7 +755,7 @@ mod dock_preferences_tests {
         let saved = hide_fixed_item(&file.0, Role::Start)?;
         assert!(!saved.show_downloads && !saved.show_trash && !saved.show_start);
         assert_eq!(saved.pinned, initial.pinned);
-        assert_eq!(saved.shortcuts_folder, initial.shortcuts_folder);
+        assert_eq!(saved.pinned_folders, initial.pinned_folders);
         assert!(!saved.mascot);
         let before = std::fs::read(&file.0)?;
         assert!(hide_fixed_item(&file.0, Role::App).is_err());

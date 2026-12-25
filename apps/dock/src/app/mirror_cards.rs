@@ -12,6 +12,7 @@ use windows::Win32::{
 
 use super::{App, HIDE_DELAY_MS, HIDE_TIMER, Stage, mirrors::DockMirror};
 use crate::{
+    dock_accessories::AccessoriesFace,
     dock_media::{MediaFace, ProgressSlot},
     dock_monitor::MonitorFace,
     dock_popup::Context,
@@ -37,6 +38,7 @@ impl App {
         let mut shown = self.config.dock_widgets_showing(|widget| match widget {
             DockWidget::Media => self.dock_media_active(),
             DockWidget::Usage => self.dock_usage_active(),
+            DockWidget::Accessories => self.dock_accessories_active(),
             _ => true,
         });
         // The time left to concentrate, where the phrase would be.
@@ -99,6 +101,7 @@ impl App {
             DockWidget::Monitor => self.dock_monitor_model().0,
             DockWidget::Shelf => self.dock_shelf_model().0,
             DockWidget::Quote => self.dock_quote_model().0,
+            DockWidget::Accessories => self.dock_accessories_model()?.0,
             DockWidget::Status => self.dock_status_model().0,
             DockWidget::Unknown => return None,
         };
@@ -146,6 +149,11 @@ impl App {
             DockWidget::Monitor => draw(&MonitorFace(self.dock_monitor_model().1))?,
             DockWidget::Shelf => draw(&ShelfFace(self.dock_shelf_model().1))?,
             DockWidget::Quote => draw(&QuoteFace(self.dock_quote_model().1))?,
+            DockWidget::Accessories => {
+                if let Some((_, model)) = self.dock_accessories_model() {
+                    draw(&AccessoriesFace(model))?;
+                }
+            }
             DockWidget::Status => {
                 let mut snapshot = self.dock_status_model().1.clone();
                 snapshot.edge = edge;

@@ -2019,6 +2019,20 @@ test("dock status card toggle works independently of the menu bar and exposes no
   } finally { cleanup(); }
 });
 
+test("dock accessories card is apart from the menu bar's and takes the charge out of the status card", async () => {
+  const view = fixture("dock", { menuBar: false, dockStatus: true });
+  const cleanup = await view.mount();
+  const inStatus = () =>
+    [...elements(view.body())].find((node) => node.props.label === texts.en.accessoryBattery && "open" in node.props).props.open;
+  try {
+    assert.equal(inStatus(), true);
+    view.change(texts.en.accessoryBattery, true);
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls, [{ dockAccessories: true }]);
+    assert.equal(inStatus(), false);
+  } finally { cleanup(); }
+});
+
 test("dock system monitor card toggle works independently of the menu bar", async () => {
   const view = fixture("dock", { menuBar: false, menuBarSystemMonitor: false, dockSystemMonitor: false });
   const cleanup = await view.mount();
@@ -2086,6 +2100,6 @@ test("every Dock card is drawn beside its switch, even while all are off", () =>
   const html = renderToStaticMarkup(fixture("dock", { weather: false, quotes: [] }).body());
   const rows = html.split('class="dock-card-icon"').slice(1);
   assert.deepEqual(rows.map((row) => row.match(/class="mini-([a-z]+)"/)[1]),
-    ["clock", "weather", "media", "usage", "monitor", "shelf", "quote", "status"]);
+    ["clock", "weather", "media", "usage", "monitor", "shelf", "quote", "accessories", "status"]);
   assert.ok(html.includes(texts.en.quotesSample.split("\n")[0]), "a sample phrase stands in until there is one");
 });

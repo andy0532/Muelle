@@ -322,6 +322,7 @@ impl App {
             DockWidget::Monitor => self.dock_monitor.card.as_ref(),
             DockWidget::Shelf => self.dock_shelf.card.as_ref(),
             DockWidget::Quote => self.dock_quote.card.as_ref(),
+            DockWidget::Accessories => self.dock_accessories.card.as_ref(),
             DockWidget::Status => self.dock_status.card.as_ref(),
             DockWidget::Unknown => None,
         }
@@ -353,6 +354,9 @@ impl App {
         }
         if widget == DockWidget::Quote {
             return self.dock_quote_card_event(event);
+        }
+        if widget == DockWidget::Accessories {
+            return self.dock_accessories_card_event(event);
         }
         if widget == DockWidget::Status {
             return self.dock_status_card_event(event);

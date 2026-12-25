@@ -6,6 +6,65 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- An app that stays in the notification area with its window closed, such as
+  WeChat or Discord, has End Task in its Dock menu. Thanks to @andy0532
+  (#338).
+- An app that is not pinned leaves the Dock again when you close its window and
+  it stays in the notification area. A pinned one keeps its dot (#343).
+- Store apps such as Calculator, Clock and Camera bounce when you open them
+  from Launchpad, Search or Start (#341).
+- A tray icon in the menu bar no longer shows as an empty space when Windows
+  keeps a blank picture of it: the app's own icon takes its place (#340).
+- Searching for "System Settings", in any of Muelle's languages, finds the
+  Windows settings (#345).
+- A Dock folder set to Fan opens as a fan with any number of items: the last
+  one says how many more there are and opens the folder. With the Dock at a
+  side, where there is no fan, the menu no longer offers it (#346).
+- A file dragged out of a Dock folder shows its picture under the pointer, as
+  from File Explorer (#347).
+- The shortcuts folder is now one more folder in the Dock, with the same views,
+  order and menu. Yours stays where it was and still opens as a list, and
+  Settings → Dock can add more than one (#348).
+- The Dock has a card for the battery of your mouse, keyboard and headset: turn
+  it on in Settings → Dock. It shows each one's icon and percentage, in red
+  when it needs charging, and its right-click menu tells their names. It
+  appears while one that reports its charge is connected (#339).
+- The Dock's status card also has the Search, Task View and Widgets buttons, as
+  the menu bar does: each shows while it is on in the Windows taskbar settings.
+
+### Español
+
+- Una app que sigue en el área de notificación con su ventana cerrada, como
+  WeChat o Discord, tiene «Finalizar tarea» en su menú del Dock. Gracias a
+  @andy0532 (#338).
+- Una app sin fijar vuelve a salir del Dock cuando cierras su ventana y sigue en
+  el área de notificación. Si está fijada, conserva su punto (#343).
+- Las apps de la Tienda, como Calculadora, Reloj y Cámara, rebotan al abrirlas
+  desde Launchpad, la búsqueda o Inicio (#341).
+- Un icono de la bandeja ya no sale como un hueco en la barra superior cuando
+  Windows guarda una imagen vacía de él: lo sustituye el de la app (#340).
+- Buscar «Configuración del sistema», en cualquiera de los idiomas de Muelle,
+  encuentra la configuración de Windows (#345).
+- Una carpeta del Dock en Abanico se abre así con cualquier número de elementos:
+  el último dice cuántos faltan y abre la carpeta. Con el Dock a un lado, donde
+  no hay abanico, el menú ya no lo ofrece (#346).
+- Un archivo arrastrado desde una carpeta del Dock muestra su imagen bajo el
+  cursor, como desde el Explorador (#347).
+- La carpeta de accesos directos es ahora una carpeta más del Dock, con las
+  mismas vistas, orden y menú. La tuya sigue en su sitio y se abre como lista, y
+  en Ajustes → Dock puedes añadir más de una (#348).
+- El Dock tiene una tarjeta con la batería de tu ratón, teclado y auriculares:
+  actívala en Ajustes → Dock. Muestra el icono y el porcentaje de cada uno, en
+  rojo cuando hay que cargarlo, y su menú de clic derecho dice los nombres.
+  Aparece mientras haya conectado alguno que comunique su carga (#339).
+- La tarjeta de estado del Dock tiene también los botones de búsqueda, Vista de
+  tareas y Widgets, como la barra de menús: cada uno sale mientras esté activado
+  en los ajustes de la barra de tareas de Windows.
+
 ## [0.1.51]
 
 ### English

@@ -47,6 +47,7 @@ impl App {
         self.refresh_dock_monitor_backdrops()?;
         self.refresh_dock_shelf_backdrops()?;
         self.refresh_dock_quote_backdrops()?;
+        self.refresh_dock_accessories_backdrops()?;
         if let Some(notice) = &self.dock_moments.notice {
             notice.refresh_backdrops(&self.gfx)?;
         }
@@ -87,6 +88,7 @@ impl App {
         self.refresh_dock_monitor_backdrops()?;
         self.refresh_dock_shelf_backdrops()?;
         self.refresh_dock_quote_backdrops()?;
+        self.refresh_dock_accessories_backdrops()?;
         self.refresh_dock_status_backdrops()?;
         if let Some(popup) = &self.weather.popup {
             popup.refresh_backdrops(&self.gfx)?;

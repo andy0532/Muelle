@@ -317,9 +317,6 @@ impl App {
                     .map(|&hwnd| icon(&window_id(hwnd), Role::Window, false)),
             );
         }
-        if let Some(folder) = &self.config.shortcuts_folder {
-            entries.push(icon(folder, Role::Shortcuts, false));
-        }
         for folder in &self.config.pinned_folders {
             entries.push(icon(&folder.path, Role::PinnedFolder, false));
         }

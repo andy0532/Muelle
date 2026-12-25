@@ -705,6 +705,12 @@ fn has_hosted_core_window(hwnd: HWND) -> bool {
     }
 }
 
+/// Whether `hwnd` is the frame of a Store app, on screen or not yet.
+#[must_use]
+pub fn is_app_frame(hwnd: isize) -> bool {
+    class_name(HWND(hwnd as *mut _)) == FRAME_HOST_CLASS
+}
+
 fn is_shell_ghost_window(class: &str, cloaked: u32, has_core_child: bool) -> bool {
     // On desktop Windows, live UWP apps are always hosted inside an
     // ApplicationFrameWindow. A top-level CoreWindow is either a Windows shell

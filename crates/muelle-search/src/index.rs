@@ -22,15 +22,16 @@ const MAX_DEPTH: usize = 12;
 /// Opens the search page of Muelle's settings rather than a file or address.
 pub const OWN_SETTINGS: &str = "muelle:search-settings";
 
-/// Windows settings pages, plus the search window's own settings.
+/// The Windows settings and their pages, plus the search window's own settings.
 pub fn settings(strings: &Strings) -> Vec<Entry> {
     let own = Entry::new(Kind::Setting, strings.own_settings, OWN_SETTINGS)
         .with_note(strings.own_settings_note);
+    let home = Entry::new(Kind::Setting, strings.system_settings, "ms-settings:");
     PAGES
         .iter()
         .zip(strings.pages)
         .map(|(&uri, name)| Entry::new(Kind::Setting, name, uri))
-        .chain([own])
+        .chain([home, own])
         .collect()
 }
 
@@ -241,6 +242,21 @@ pub fn is_noise(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_windows_settings_are_found_by_their_own_name() {
+        use muelle_config::Language;
+        for (language, name) in [
+            (Language::Zh, "系统设置"),
+            (Language::En, "system settings"),
+            (Language::Es, "configuración del sistema"),
+        ] {
+            let found = settings(crate::strings::for_language(language))
+                .into_iter()
+                .find(|entry| entry.name.to_lowercase() == name);
+            assert_eq!(found.map(|entry| entry.target), Some("ms-settings:".into()));
+        }
+    }
 
     #[test]
     fn walks_a_tree_and_skips_noise() {

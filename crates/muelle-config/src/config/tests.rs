@@ -209,7 +209,9 @@ fn sanitized_should_forget_a_blank_shortcuts_folder() {
         shortcuts_folder: Some("  ".into()),
         ..Config::default()
     };
-    assert_eq!(config.sanitized().shortcuts_folder, None);
+    let config = config.sanitized();
+    assert_eq!(config.shortcuts_folder, None);
+    assert!(config.pinned_folders.is_empty());
 }
 
 #[test]
@@ -668,6 +670,23 @@ fn dock_usage_is_opt_in_apart_from_the_bar_and_can_go_anywhere() {
     assert_eq!(dragged.dock_widgets(), [Usage, Weather]);
     assert_eq!(
         dragged.dock_widgets_showing(|widget| widget != Usage),
+        [Weather]
+    );
+}
+
+#[test]
+fn dock_accessories_is_opt_in_and_apart_from_the_bar() {
+    use DockWidget::{Accessories, Clock, Status, Weather};
+    let read = |json: &str| serde_json::from_str::<Config>(json).unwrap_or_default();
+    // Chosen for the menu bar, it is not for the Dock.
+    assert!(!read(r#"{"accessoryBattery":true}"#).dock_accessories);
+    let on = read(r#"{"dockAccessories":true,"dockClock":true,"dockStatus":true}"#);
+    assert!(!on.accessory_battery);
+    assert_eq!(on.dock_widgets(), [Clock, Weather, Accessories, Status]);
+    let dragged = read(r#"{"dockAccessories":true,"dockWidgetOrder":["accessories","weather"]}"#);
+    assert_eq!(dragged.dock_widgets(), [Accessories, Weather]);
+    assert_eq!(
+        dragged.dock_widgets_showing(|widget| widget != Accessories),
         [Weather]
     );
 }

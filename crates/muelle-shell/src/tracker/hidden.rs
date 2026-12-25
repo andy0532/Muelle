@@ -89,8 +89,9 @@ fn search_hidden_main_windows(app_id: &str, first_only: bool) -> Vec<isize> {
 }
 
 /// The app's main windows that are hidden, also when the app was already in
-/// the notification area before Muelle started. They still belong to the
-/// running app: its menu can ask them to close or end their processes.
+/// the notification area before Muelle started: its menu can end the app.
+///
+/// It looks at every window, so only when the menu opens.
 #[must_use]
 pub fn hidden_main_windows(app_id: &str) -> Vec<isize> {
     search_hidden_main_windows(app_id, false)
