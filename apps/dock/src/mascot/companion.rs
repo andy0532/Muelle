@@ -11,6 +11,7 @@ use super::{
     Character, Face, Gfx, Place,
     art::{MAIL_WIDTH, cells, mail_image},
     create_window,
+    desk::{self, Desk},
     groove::{self, Groove},
     placement::{Geometry, Turn},
     pose_image, pose_image_sized, sprite,
@@ -77,8 +78,8 @@ pub enum Poke {
     Hover,
     /// A click: love, and two hops.
     Click,
-    /// A right click: the album of its postcards.
-    Album,
+    /// A right click: its menu.
+    Menu,
 }
 
 /// The pointer-catching window over the companion, while the pointer is on it.
@@ -153,7 +154,7 @@ unsafe extern "system" fn hit_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
             LRESULT(0)
         }
         WM_RBUTTONUP => {
-            crate::app::companion_poke(Poke::Album);
+            crate::app::companion_poke(Poke::Menu);
             LRESULT(0)
         }
         // SAFETY: Default handling for our own window.
@@ -217,6 +218,8 @@ enum Act {
     Walk(Stop),
     Workout,
     Groove,
+    /// A burst of typing, at its laptop.
+    Type,
     Appear,
     Leave,
     Travel,
@@ -270,6 +273,28 @@ fn bar_cycle() -> Vec<Act> {
     ]
 }
 
+/// While the user concentrates: at its laptop, without wandering. In the menu
+/// bar, only for a while.
+fn desk_cycle(on_bar: bool) -> Vec<Act> {
+    let secs = Duration::from_secs_f32;
+    let mut acts = vec![
+        Act::Type,
+        Act::Rest(secs(3.0)),
+        Act::Blink,
+        Act::Rest(secs(5.0)),
+        Act::Type,
+        Act::Rest(secs(2.0)),
+        Act::Smile,
+        Act::Rest(secs(6.0)),
+        Act::Blink,
+        Act::Rest(secs(4.0)),
+    ];
+    if on_bar {
+        acts.extend([Act::Leave, Act::Travel]);
+    }
+    acts
+}
+
 /// The room it needs at each side in the menu bar: for the largest workout,
 /// even before its art is cached, and for the envelope it holds out.
 fn insets(character: Character, body: (f32, f32)) -> (f32, f32) {
@@ -299,6 +324,8 @@ pub struct Companion {
     workout: Option<Workout>,
     /// The day's postcard in its hand, while it has not been opened.
     mail: Option<SpriteVisual>,
+    /// Its laptop, while the user concentrates.
+    desk: Option<Desk>,
     /// Made the first time it puts its sunglasses on, then kept.
     groove: Option<Groove>,
     /// Takes the pointer over it while it stands still (see
@@ -425,6 +452,7 @@ impl Companion {
                 workout: None,
                 groove: None,
                 mail: None,
+                desk: None,
                 hit,
                 turn,
                 origin: (rect.left, rect.top),
@@ -510,6 +538,24 @@ impl Companion {
         self.path.Children()?.InsertAtTop(&mail)?;
         self.mail = Some(mail);
         self.fit_hit();
+        Ok(())
+    }
+
+    /// Sits down at its laptop, or puts it away. From the next act on, its
+    /// round is that of its new state.
+    pub fn work(&mut self, gfx: &Gfx, working: bool) -> Result<()> {
+        if working == self.desk.is_some() {
+            return Ok(());
+        }
+        self.script.clear();
+        if let Some(desk) = self.desk.take() {
+            desk.stop(&self.neutral)?;
+            self.path.Children()?.Remove(desk.visual())?;
+            return Ok(());
+        }
+        let desk = Desk::new(gfx, self.character, self.size, self.on_bar())?;
+        self.path.Children()?.InsertAtTop(desk.visual())?;
+        self.desk = Some(desk);
         Ok(())
     }
 
@@ -616,6 +662,9 @@ impl Companion {
         if let Some(groove) = &self.groove {
             groove.stop(&self.path)?;
         }
+        if let Some(desk) = &self.desk {
+            desk.stop(&self.neutral)?;
+        }
         self.path.StopAnimation(h!("Offset"))?;
         self.settle_bar()?;
         self.path.StopAnimation(h!("Opacity"))?;
@@ -651,7 +700,9 @@ impl Companion {
             return Ok(Next::Wait(Duration::MAX));
         }
         if self.script.is_empty() {
-            let acts = if self.on_bar() {
+            let acts = if self.desk.is_some() {
+                desk_cycle(self.on_bar())
+            } else if self.on_bar() {
                 bar_cycle()
             } else {
                 dock_cycle(self.trip_due)
@@ -733,6 +784,12 @@ impl Companion {
                     groove.start(gfx, &self.path, &self.neutral, face)?;
                 }
                 groove::DURATION
+            }
+            Act::Type => {
+                if let Some(desk) = &self.desk {
+                    desk.type_away(gfx, &self.neutral)?;
+                }
+                desk::TYPING
             }
             Act::Appear => {
                 self.show(&self.happy)?;
@@ -818,7 +875,7 @@ impl Companion {
         let (face, hops) = match poke {
             Poke::Hover => (&self.happy, 1),
             Poke::Click => (&self.love, 2),
-            Poke::Album => return Ok(None),
+            Poke::Menu => return Ok(None),
         };
         self.show(face)?;
         if self.motion {
@@ -910,7 +967,7 @@ impl Companion {
     }
 }
 
-fn span(time: Duration) -> TimeSpan {
+pub(super) fn span(time: Duration) -> TimeSpan {
     TimeSpan {
         Duration: time.as_micros() as i64 * 10,
     }

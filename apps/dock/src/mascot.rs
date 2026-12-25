@@ -25,6 +25,8 @@ mod cat;
 pub mod companion;
 #[path = "mascot/crab.rs"]
 mod crab;
+#[path = "mascot/desk.rs"]
+mod desk;
 #[path = "mascot/fox.rs"]
 mod fox;
 #[path = "mascot/girl.rs"]

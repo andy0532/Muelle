@@ -31,6 +31,7 @@ mod dock_usage;
 mod drag;
 mod events;
 mod feedback;
+mod focus;
 mod folders;
 mod groups;
 mod icon_tiles;
@@ -350,6 +351,8 @@ const DOCK_SHELF_TIMER: usize = 33;
 const DOCK_ACCESSORIES_TIMER: usize = 34;
 /// The next of the user's phrases, on the hour or at midnight.
 const DOCK_QUOTE_TIMER: usize = 35;
+/// The minutes left to concentrate; only while there is a session.
+const FOCUS_TIMER: usize = 36;
 const DRAG_POLL_MS: u32 = 16;
 
 /// Screen-edge strip that reveals a hidden dock, in physical pixels.
@@ -657,6 +660,10 @@ enum MenuTarget {
     Shelf,
     Status,
     Quote,
+    Mascot {
+        spot: crate::mascot::companion::Spot,
+        scale: f32,
+    },
     Entry {
         id: String,
         role: Role,
@@ -1063,6 +1070,8 @@ pub(crate) struct App {
     dock_usage: dock_usage::State,
     dock_shelf: dock_shelf::State,
     dock_quote: dock_quote::State,
+    /// The stretch of concentration under way, or its break.
+    focus: Option<crate::focus::Session>,
     dock_moments: dock_moments::State,
     postcards: postcards::State,
     /// The display whose Dock the cards' open popup or menu belongs to; none

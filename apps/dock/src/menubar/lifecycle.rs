@@ -190,6 +190,7 @@ impl MenuBar {
             widgets,
             clock_target: None,
             quotes: crate::quote::Quotes::default(),
+            focus: None,
             usage: None,
             usage_anchors: Vec::new(),
             cue: None,
@@ -912,6 +913,15 @@ impl MenuBar {
             return Ok(());
         }
         self.quotes = quotes;
+        self.refresh(gfx)
+    }
+
+    /// The time left to concentrate, which stands in for the phrase.
+    pub fn set_focus_label(&mut self, gfx: &Gfx, label: Option<String>) -> Result<()> {
+        if self.focus == label {
+            return Ok(());
+        }
+        self.focus = label;
         self.refresh(gfx)
     }
 

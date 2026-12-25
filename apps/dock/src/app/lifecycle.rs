@@ -394,6 +394,7 @@ pub fn run() -> Result<()> {
             dock_usage: super::dock_usage::State::default(),
             dock_shelf: super::dock_shelf::State::default(),
             dock_quote: super::dock_quote::State::default(),
+            focus: None,
             dock_moments: super::dock_moments::State::default(),
             postcards: super::postcards::State::default(),
             popup_screen: None,

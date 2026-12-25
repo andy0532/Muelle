@@ -302,14 +302,31 @@ const MAIL: &[&str] = &[
 
 pub(super) const MAIL_WIDTH: usize = MAIL[0].len();
 
-/// The envelope at `cell` pixels a cell, whole ones except in the menu bar.
 pub(super) fn mail_image(cell: f32, on_bar: bool) -> IconImage {
-    let rows: Vec<Vec<u8>> = MAIL.iter().map(|row| row.as_bytes().to_vec()).collect();
+    held_image(MAIL, cell, on_bar)
+}
+
+/// What it holds at `cell` pixels a cell, whole ones except in the menu bar.
+fn held_image(rows: &[&str], cell: f32, on_bar: bool) -> IconImage {
+    let rows: Vec<Vec<u8>> = rows.iter().map(|row| row.as_bytes().to_vec()).collect();
     if !on_bar {
         return paint(&rows, cell.round().max(1.0) as u32);
     }
     let size = |cells: usize| (cells as f32 * cell).round() as u32;
     shrink(&paint(&rows, 8), size(rows[0].len()), size(rows.len()))
+}
+
+/// Its laptop while it works, seen from behind: low enough to leave every
+/// face in sight.
+const LAPTOP: &[&str] = &[
+    ".kkkkkkkkkkk.",
+    ".kzzzzbzzzzk.",
+    ".kzzzzbzzzzk.",
+    "kkkkkkkkkkkkk",
+];
+
+pub(super) fn laptop_image(cell: f32, on_bar: bool) -> IconImage {
+    held_image(LAPTOP, cell, on_bar)
 }
 
 /// `grid` with a one-cell dark outline around everything drawn, the grid

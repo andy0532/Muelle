@@ -105,6 +105,61 @@ pub static TEXT: Texts = Texts {
             "Inside your PC",
             "It's nice and warm in here. I said hi to the fan for you.",
         ),
+        ("The cloud", "I found your files. Also 4,000 blurry photos."),
+        (
+            "Planet Sock",
+            "All the ones you lost are here. They don't want to go back.",
+        ),
+        (
+            "The fridge, 3 a.m.",
+            "I only came to look. The cake was already like that.",
+        ),
+        ("Level 1", "Three hours into the tutorial. I'm winning."),
+        (
+            "Planet Cat",
+            "I asked to see their leader. Asleep. They all are.",
+        ),
+        (
+            "The haunted house",
+            "The ghosts are lovely. The rent is what's scary.",
+        ),
+        (
+            "Your coffee cup",
+            "The water's perfect. I won't sleep until Thursday.",
+        ),
+        ("Monday", "One star. Would not recommend."),
+        (
+            "The GPU farm",
+            "Great harvest this year. It's already sold out.",
+        ),
+        (
+            "The big AI keynote",
+            "AGI is coming next year. They said so last year too.",
+        ),
+        (
+            "An AI hallucination",
+            "This place is real. Source: trust me.",
+        ),
+        (
+            "Friday deploy",
+            "It was a one-line change. Everything is fine.",
+        ),
+        (
+            "127.0.0.1",
+            "I went all around the world. There's no place like home.",
+        ),
+        (
+            "The infinite loop",
+            "I'll take the next exit. I'll take the next exit. I'll take",
+        ),
+        (
+            "Legacy code",
+            "Nobody knows what that little stick does. Nobody touches it.",
+        ),
+        (
+            "The context window",
+            "Lovely view. I had something to tell you, but it won't fit.",
+        ),
     ],
     notes: [
         [

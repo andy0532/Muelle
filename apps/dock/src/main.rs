@@ -31,6 +31,7 @@ mod dock_usage;
 mod drop;
 mod edge_watch;
 mod flight;
+mod focus;
 mod folder_menu;
 mod folder_stack_view;
 mod gfx;

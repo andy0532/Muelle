@@ -50,9 +50,12 @@ pub(super) fn show(
     let mut quotes = Quotes::default();
     let (items, outputs, inputs) = match kind {
         StatusMenu::Quotes => {
-            quotes = with_app_value("frases de la barra", |app| Ok(Quotes::new(&app.config)));
+            let focus = with_app_value("frases de la barra", |app| {
+                quotes = Quotes::new(&app.config);
+                Ok(app.focus.is_some().then(|| app.focus_items()))
+            });
             (
-                super::dock_quote::menu_items(&quotes),
+                focus.unwrap_or_else(|| super::dock_quote::menu_items(&quotes)),
                 Vec::new(),
                 Vec::new(),
             )
@@ -102,6 +105,9 @@ pub(super) fn show(
             }
         }
         SETTINGS => open(kind),
+        command if kind == StatusMenu::Quotes && super::focus::is_command(command) => {
+            with_app("concentración", |app| app.focus_command(command))
+        }
         command if command >= QUOTE => {
             with_app("cambiar la frase", |app| app.choose_quote(&quotes, command))
         }

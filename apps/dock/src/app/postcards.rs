@@ -29,7 +29,7 @@ pub(super) enum Shown {
 #[derive(Default)]
 pub(super) struct State {
     /// Read the first time the mascot shows.
-    mailbox: Option<Mailbox>,
+    pub(super) mailbox: Option<Mailbox>,
     pub(super) shown: Option<Shown>,
     /// Where the mascot stood, and its scale, while something is open.
     at: Option<(Spot, f32)>,

@@ -62,16 +62,24 @@ impl App {
     }
 
     pub(super) fn sync_dock_quote(&mut self) {
-        if self.config.dock_quote {
-            let text = quote::showing(&self.config).unwrap_or_default();
+        if self.quote_card_on() {
+            // The time left to concentrate takes the phrase's place.
+            let text = self
+                .focus_label()
+                .or_else(|| quote::showing(&self.config).map(str::to_owned))
+                .unwrap_or_default();
             if self.dock_quote.text != text {
-                self.dock_quote.text = text.to_owned();
+                self.dock_quote.text = text;
                 self.dock_quote.revision = self.dock_quote.revision.wrapping_add(1);
             }
         }
         self.sync_main_quote();
         self.sync_mirror_card(DockWidget::Quote);
         self.arm_dock_quote();
+    }
+
+    fn quote_card_on(&self) -> bool {
+        self.config.dock_quote || self.focus_needs_card()
     }
 
     /// Wakes when the phrase is to change, while one shows.
@@ -106,7 +114,7 @@ impl App {
     }
 
     fn sync_main_quote(&mut self) {
-        let shown = self.config.dock_quote && self.cards_allowed();
+        let shown = self.quote_card_on() && self.cards_allowed();
         let key = self
             .stage
             .as_ref()
@@ -199,11 +207,17 @@ impl App {
         let Some(context) = self.popup_context(DockWidget::Quote) else {
             return Ok(None);
         };
-        let mut items = menu_items(&Quotes::new(&self.config));
-        items.extend([
-            MenuItem::Separator,
-            MenuItem::action(HIDE, strings::text().remove_from_dock),
-        ]);
+        let mut items = if self.focus.is_some() {
+            self.focus_items()
+        } else {
+            menu_items(&Quotes::new(&self.config))
+        };
+        if self.config.dock_quote {
+            items.extend([
+                MenuItem::Separator,
+                MenuItem::action(HIDE, strings::text().remove_from_dock),
+            ]);
+        }
         Ok(Some(Outside::Menu(MenuRequest {
             gfx: self.gfx.clone(),
             target: MenuTarget::Quote,

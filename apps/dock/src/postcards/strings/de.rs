@@ -129,6 +129,64 @@ pub static TEXT: Texts = Texts {
             "In deinem PC",
             "Schön warm hier. Ich habe den Lüfter von dir gegrüßt.",
         ),
+        (
+            "Die Cloud",
+            "Deine Dateien sind hier. Und 4000 unscharfe Fotos.",
+        ),
+        (
+            "Sockenplanet",
+            "Hier sind alle, die dir fehlen. Sie wollen nicht zurück.",
+        ),
+        (
+            "Kühlschrank, 3 Uhr",
+            "Ich wollte nur gucken. Der Kuchen war schon so.",
+        ),
+        ("Level 1", "Seit drei Stunden im Tutorial. Ich liege vorn."),
+        (
+            "Katzenplanet",
+            "Ich wollte zur Chefetage. Die schläft. Alle schlafen.",
+        ),
+        (
+            "Das Spukhaus",
+            "Die Geister sind reizend. Gruselig ist nur die Miete.",
+        ),
+        (
+            "Deine Kaffeetasse",
+            "Das Wasser ist herrlich. Schlafen kann ich erst Donnerstag.",
+        ),
+        ("Der Montag", "Ein Stern. Nicht zu empfehlen."),
+        (
+            "Die GPU-Farm",
+            "Tolle Ernte dieses Jahr. Schon ausverkauft.",
+        ),
+        (
+            "Die große KI-Keynote",
+            "AGI kommt nächstes Jahr. Hieß es letztes Jahr auch.",
+        ),
+        (
+            "Eine KI-Halluzination",
+            "Diesen Ort gibt es wirklich. Quelle: Vertrau mir.",
+        ),
+        (
+            "Freitags-Deployment",
+            "Es war nur eine Zeile. Alles in Ordnung.",
+        ),
+        (
+            "127.0.0.1",
+            "Einmal um die Welt. Zu Hause ist es am schönsten.",
+        ),
+        (
+            "Die Endlosschleife",
+            "Nächste Ausfahrt raus. Nächste Ausfahrt raus. Nächste",
+        ),
+        (
+            "Altcode",
+            "Niemand weiß, was der kleine Stab tut. Niemand fasst ihn an.",
+        ),
+        (
+            "Das Kontextfenster",
+            "Tolle Aussicht. Ich wollte noch was sagen, passt aber nicht.",
+        ),
     ],
     notes: [
         [

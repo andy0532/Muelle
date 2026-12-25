@@ -465,6 +465,9 @@ impl App {
                 .flatten();
             bar.set_clock_target(self.config.menu_bar_clock_target.as_deref());
             let quotes = crate::quote::Quotes::in_menu_bar(&self.config);
+            let focus = self
+                .focus
+                .map(|session| session.label(std::time::Instant::now()));
             let applied = bar
                 .set_tray_order(&self.gfx, &self.config.tray_order())
                 .and_then(|()| bar.set_auto_hide(self.config.menu_bar_auto_hide))
@@ -480,6 +483,7 @@ impl App {
                 })
                 .and_then(|()| bar.set_widgets(&self.gfx, widgets))
                 .and_then(|()| bar.set_quotes(&self.gfx, quotes))
+                .and_then(|()| bar.set_focus_label(&self.gfx, focus))
                 .and_then(|()| {
                     let picture = self
                         .config

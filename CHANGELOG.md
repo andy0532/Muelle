@@ -49,7 +49,12 @@ copia la sección de la versión que se publica a la release de GitHub.
   envelope on the Dock and in the menu bar until you click it: the envelope
   opens, and the card shows where it has been and turns over to its message.
   There are special ones for Christmas and New Year, and a few rare places.
-  A right click on the mascot opens the album with those you have received.
+  A right click on the mascot, then Postcards, opens the album with those
+  you have received.
+- Concentrate with the mascot: a right click on it, or on an empty part of the
+  Dock, starts 25 or 50 minutes. The time left shows in the menu bar, or in a
+  Dock card without one, and the mascot works at its laptop meanwhile. When
+  the time is up it celebrates and a break of 5 or 10 minutes starts.
 
 ### Español
 
@@ -96,8 +101,13 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Una vez al día la mascota vuelve de viaje con una postal. Lleva el sobre en
   el Dock y en la barra superior hasta que haces clic en ella: el sobre se
   abre, y la postal enseña dónde ha estado y se gira para mostrar su mensaje.
-  Hay especiales de Navidad y Año Nuevo, y algunos lugares raros. Un clic
-  derecho en la mascota abre el álbum con las que has recibido.
+  Hay especiales de Navidad y Año Nuevo, y algunos lugares raros. Con clic
+  derecho en la mascota → Postales se abre el álbum con las que has recibido.
+- Concéntrate con la mascota: el clic derecho en ella, o en una parte vacía
+  del Dock, inicia 25 o 50 minutos. El tiempo que queda se ve en la barra
+  superior, o en una tarjeta del Dock si no la usas, y la mascota trabaja
+  mientras tanto con su portátil. Al terminar lo celebra y empieza un descanso
+  de 5 o 10 minutos.
 
 ## [0.1.50]
 

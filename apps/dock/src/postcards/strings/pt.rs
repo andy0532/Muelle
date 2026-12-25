@@ -105,6 +105,58 @@ pub static TEXT: Texts = Texts {
             "Dentro do seu PC",
             "Aqui é quentinho. Mandei um oi seu para o ventilador.",
         ),
+        (
+            "A nuvem",
+            "Achei seus arquivos. E também 4000 fotos tremidas.",
+        ),
+        (
+            "Planeta Meia",
+            "Todas as que você perdeu estão aqui. Não querem voltar.",
+        ),
+        ("A geladeira, 3h", "Só vim olhar. O bolo já estava assim."),
+        ("Fase 1", "Três horas no tutorial. Estou ganhando."),
+        (
+            "Planeta Gato",
+            "Pedi para falar com o líder. Está dormindo. Todos estão.",
+        ),
+        (
+            "A casa assombrada",
+            "Os fantasmas são uns amores. O que assusta é o aluguel.",
+        ),
+        (
+            "Sua xícara de café",
+            "A água está perfeita. Não durmo até quinta.",
+        ),
+        ("Segunda-feira", "Uma estrela. Não recomendo."),
+        (
+            "A fazenda de GPUs",
+            "A colheita foi ótima este ano. Já está toda vendida.",
+        ),
+        (
+            "A grande keynote de IA",
+            "A AGI chega ano que vem. Ano passado disseram o mesmo.",
+        ),
+        (
+            "Uma alucinação de IA",
+            "Este lugar existe. Fonte: confia em mim.",
+        ),
+        ("Deploy de sexta", "Era só uma linha. Está tudo bem."),
+        (
+            "127.0.0.1",
+            "Dei a volta ao mundo. Não há lugar como o nosso lar.",
+        ),
+        (
+            "O loop infinito",
+            "Saio na próxima. Saio na próxima. Saio na próxima.",
+        ),
+        (
+            "Código legado",
+            "Ninguém sabe o que aquele pauzinho faz. Ninguém mexe.",
+        ),
+        (
+            "Janela de contexto",
+            "Que vista! Eu ia te contar algo, mas não cabe mais.",
+        ),
     ],
     notes: [
         [

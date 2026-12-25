@@ -34,11 +34,16 @@ pub(super) struct MirrorCard {
 impl App {
     /// The cards that are on and have something to show, on every Dock.
     pub(super) fn shown_widgets(&self) -> Vec<DockWidget> {
-        self.config.dock_widgets_showing(|widget| match widget {
+        let mut shown = self.config.dock_widgets_showing(|widget| match widget {
             DockWidget::Media => self.dock_media_active(),
             DockWidget::Usage => self.dock_usage_active(),
             _ => true,
-        })
+        });
+        // The time left to concentrate, where the phrase would be.
+        if self.focus_needs_card() && !shown.contains(&DockWidget::Quote) {
+            shown.push(DockWidget::Quote);
+        }
+        shown
     }
 
     pub(super) fn card_sizes(&self, edge: DockEdge) -> Sizes {

@@ -93,6 +93,52 @@ pub static TEXT: Texts = Texts {
             "Bilgisayarının içi",
             "Burası sıcacık. Fana senden selam söyledim.",
         ),
+        ("Bulut", "Dosyalarını buldum. Bir de 4000 bulanık fotoğraf."),
+        (
+            "Çorap Gezegeni",
+            "Kaybettiklerinin hepsi burada. Dönmek istemiyorlar.",
+        ),
+        (
+            "Buzdolabı, 03.00",
+            "Sadece bakmaya geldim. Pasta zaten böyleydi.",
+        ),
+        ("1. Bölüm", "Üç saattir eğitim bölümündeyim. Kazanıyorum."),
+        (
+            "Kedi Gezegeni",
+            "Liderleriyle görüşmek istedim. Uyuyor. Hepsi uyuyor.",
+        ),
+        (
+            "Perili ev",
+            "Hayaletler çok tatlı. Asıl korkutucu olan kira.",
+        ),
+        ("Kahve fincanın", "Su harika. Perşembeye kadar uyuyamam."),
+        ("Pazartesi", "Bir yıldız. Tavsiye etmem."),
+        ("GPU çiftliği", "Bu yıl hasat harika. Hepsi satıldı bile."),
+        (
+            "Büyük yapay zekâ sunumu",
+            "AGI seneye geliyor. Geçen sene de öyle demişlerdi.",
+        ),
+        (
+            "Yapay zekâ halüsinasyonu",
+            "Burası gerçekten var. Kaynak: güven bana.",
+        ),
+        (
+            "Cuma günü deploy",
+            "Tek satırlık değişiklikti. Her şey yolunda.",
+        ),
+        ("127.0.0.1", "Dünyayı dolaştım. İnsanın evi gibisi yok."),
+        (
+            "Sonsuz döngü",
+            "Sonraki çıkıştan çıkarım. Sonraki çıkıştan çıkarım. Sonraki",
+        ),
+        (
+            "Eski kod",
+            "O çubuk ne işe yarıyor, bilen yok. Dokunan da yok.",
+        ),
+        (
+            "Bağlam penceresi",
+            "Manzara harika. Bir şey diyecektim ama artık sığmıyor.",
+        ),
     ],
     notes: [
         [

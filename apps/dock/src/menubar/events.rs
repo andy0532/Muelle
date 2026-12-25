@@ -746,7 +746,10 @@ impl MenuBar {
                     .active_display
                     .is_some_and(|display| display != monitor.screen),
             clock: super::clock::text(self.widgets.clock_format, self.status.clock_seconds),
-            quote: self.quotes.text().map(str::to_owned),
+            quote: self
+                .focus
+                .clone()
+                .or_else(|| self.quotes.text().map(str::to_owned)),
             input,
             battery: system::battery(),
             status: self.status,

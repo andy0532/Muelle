@@ -196,6 +196,18 @@ fn native_companions_greet_walk_visit_the_bar_and_release_their_windows() -> Res
                     assert_eq!(cached.Opacity()?, 0.0);
                     assert_eq!(view.neutral.Opacity()?, 1.0);
                 }
+                // At its laptop it stays put; put away, nothing is left.
+                assert!(view.set_motion(true)?.is_some());
+                let poses = view.path.Children()?.Count()?;
+                let stood = view.x;
+                view.work(&gfx, true)?;
+                assert_eq!(view.path.Children()?.Count()?, poses + 1);
+                assert_eq!(view.advance(&gfx)?, Next::Wait(desk::TYPING));
+                assert!(view.still && view.x == stood);
+                view.work(&gfx, false)?;
+                assert_eq!(view.neutral.Offset()?, Vector3::new(0.0, 0.0, 0.0));
+                assert_eq!(view.path.Children()?.Count()?, poses);
+                assert_eq!(view.set_motion(false)?, None);
                 // In style: made once, then reused; interrupted, it takes
                 // the prop off and stands upright.
                 assert!(view.set_motion(true)?.is_some());
@@ -286,4 +298,15 @@ fn the_envelope_stays_inside_the_window_at_the_end_of_the_menu_bar() {
         let (_, room) = insets(character, (columns as f32, rows as f32));
         assert!(room >= over, "{character:?}: {room} < {over}");
     }
+}
+
+#[test]
+fn at_work_it_never_wanders_and_leaves_the_bar_in_the_end() {
+    let dock = desk_cycle(false);
+    assert!(dock.contains(&Act::Type));
+    assert!(!dock.iter().any(|act| matches!(
+        act,
+        Act::Walk(_) | Act::Workout | Act::Groove | Act::Leave | Act::Travel
+    )));
+    assert!(desk_cycle(true).ends_with(&[Act::Leave, Act::Travel]));
 }

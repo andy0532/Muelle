@@ -1236,6 +1236,7 @@ pub(super) unsafe extern "system" fn wndproc(
         WM_TIMER if w.0 == super::DOCK_QUOTE_TIMER => {
             with_app("frase del dock", App::dock_quote_tick)
         }
+        WM_TIMER if w.0 == super::FOCUS_TIMER => with_app("concentración", App::focus_tick),
         crate::shelf::CHANGED => with_app("estantería del dock", App::dock_shelf_changed),
         WM_TIMER if w.0 == super::CLOCK_TIMER => with_app("reloj del Dock", App::clock_tick),
         WM_TIMER if w.0 == super::weather::TIMER => {

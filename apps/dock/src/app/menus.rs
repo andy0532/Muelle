@@ -535,7 +535,9 @@ impl App {
                 } else {
                     text().turn_hiding_on
                 };
-                let items = vec![
+                let mut items = self.focus_items();
+                items.extend([
+                    MenuItem::Separator,
                     MenuItem::action(CMD_TOGGLE_HIDING, hiding),
                     MenuItem::Separator,
                     MenuItem::action(CMD_TASK_MANAGER, text().task_manager),
@@ -545,7 +547,7 @@ impl App {
                     MenuItem::action(CMD_SETTINGS, text().settings),
                     MenuItem::Separator,
                     MenuItem::action(CMD_QUIT_DOCK, text().quit_dock),
-                ];
+                ]);
                 (MenuTarget::Dock, items, anchor)
             }
         };
@@ -786,6 +788,17 @@ impl App {
         command: u32,
         point: POINT,
     ) -> Result<Option<Outside>> {
+        if super::focus::is_command(command)
+            && matches!(
+                &target,
+                MenuTarget::Dock | MenuTarget::Quote | MenuTarget::Mascot { .. }
+            )
+        {
+            return self.focus_command(command).map(|()| None);
+        }
+        if let MenuTarget::Mascot { spot, scale } = target {
+            return self.mascot_command(command, spot, scale).map(|()| None);
+        }
         if matches!(&target, MenuTarget::Weather) {
             return self.weather_command(command, point);
         }

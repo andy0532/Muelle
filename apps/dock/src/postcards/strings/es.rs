@@ -111,6 +111,64 @@ pub static TEXT: Texts = Texts {
             "Dentro de tu PC",
             "Aquí hace calorcito. Saludé al ventilador de tu parte.",
         ),
+        (
+            "La nube",
+            "Encontré tus archivos. También 4000 fotos borrosas.",
+        ),
+        (
+            "Planeta calcetín",
+            "Aquí están todos los que perdiste. No quieren volver.",
+        ),
+        (
+            "La nevera, 3:00",
+            "Solo vine a mirar. El pastel ya estaba así.",
+        ),
+        ("Nivel 1", "Llevo tres horas en el tutorial. Voy ganando."),
+        (
+            "Planeta Gato",
+            "Pedí audiencia con su líder. Está durmiendo. Todos lo están.",
+        ),
+        (
+            "La casa embrujada",
+            "Los fantasmas, encantadores. Lo que asusta es el alquiler.",
+        ),
+        (
+            "Tu taza de café",
+            "El agua está perfecta. No voy a dormir hasta el jueves.",
+        ),
+        ("El lunes", "Una estrella. No lo recomiendo."),
+        (
+            "La granja de GPU",
+            "Este año hubo buena cosecha. Ya está toda vendida.",
+        ),
+        (
+            "La gran keynote de IA",
+            "La AGI llega el año que viene. Lo dijeron también el pasado.",
+        ),
+        (
+            "Una alucinación de IA",
+            "Este lugar existe. Fuente: confía en mí.",
+        ),
+        (
+            "Deploy de viernes",
+            "Era un cambio de una línea. Todo está bien.",
+        ),
+        (
+            "127.0.0.1",
+            "Di la vuelta al mundo. Como en casa, en ningún sitio.",
+        ),
+        (
+            "El bucle infinito",
+            "Salgo en la próxima. Salgo en la próxima. Salgo en la próxima.",
+        ),
+        (
+            "Código heredado",
+            "Nadie sabe qué hace ese palito. Nadie lo toca.",
+        ),
+        (
+            "Ventana de contexto",
+            "Qué vistas. Quería contarte algo, pero ya no cabe.",
+        ),
     ],
     notes: [
         [

@@ -126,6 +126,64 @@ pub static TEXT: Texts = Texts {
             "Dans ton PC",
             "Il fait bien chaud ici. J'ai salué le ventilateur de ta part.",
         ),
+        (
+            "Le cloud",
+            "J'ai trouvé tes fichiers. Et 4000 photos floues.",
+        ),
+        (
+            "Planète Chaussette",
+            "Toutes celles que tu as perdues sont ici. Elles y restent.",
+        ),
+        (
+            "Le frigo, 3 h du matin",
+            "Je venais juste regarder. Le gâteau était déjà comme ça.",
+        ),
+        ("Niveau 1", "Trois heures dans le tutoriel. Je mène."),
+        (
+            "Planète Chat",
+            "J'ai demandé à voir le chef. Il dort. Tout le monde dort.",
+        ),
+        (
+            "La maison hantée",
+            "Les fantômes sont adorables. C'est le loyer qui fait peur.",
+        ),
+        (
+            "Ta tasse de café",
+            "L'eau est parfaite. Je ne dormirai pas avant jeudi.",
+        ),
+        ("Lundi", "Une étoile. Je ne recommande pas."),
+        (
+            "La ferme de GPU",
+            "Belle récolte cette année. Déjà tout vendu.",
+        ),
+        (
+            "La grande keynote IA",
+            "L'AGI arrive l'an prochain. Comme l'an dernier.",
+        ),
+        (
+            "Une hallucination d'IA",
+            "Cet endroit existe. Source : fais-moi confiance.",
+        ),
+        (
+            "Déploiement du vendredi",
+            "C'était juste une ligne. Tout va bien.",
+        ),
+        (
+            "127.0.0.1",
+            "J'ai fait le tour du monde. On n'est bien que chez soi.",
+        ),
+        (
+            "La boucle infinie",
+            "Je sors à la prochaine. Je sors à la prochaine. Je sors",
+        ),
+        (
+            "Le code hérité",
+            "Personne ne sait à quoi sert ce bâton. Personne n'y touche.",
+        ),
+        (
+            "La fenêtre de contexte",
+            "Quelle vue ! J'avais un truc à te dire, mais ça ne rentre plus.",
+        ),
     ],
     notes: [
         [
