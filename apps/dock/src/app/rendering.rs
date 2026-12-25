@@ -11,11 +11,7 @@ use muelle_core::{
     roster::is_separator_id,
     shimmer,
 };
-use muelle_shell::{
-    appbar::Edge,
-    power, recycle_bin,
-    system::{animations_enabled, primary_monitor},
-};
+use muelle_shell::{power, recycle_bin, system::animations_enabled};
 use windows::Win32::{
     Foundation::{HWND, RECT},
     UI::WindowsAndMessaging::{
@@ -495,8 +491,8 @@ impl App {
         let side_growth = (magnifier.max_growth() / 2.0).ceil();
         let rise = (metrics.icon * (max_scale - 1.0)).ceil();
 
-        // Position relative to the screen, not the work area; the work area
-        // already excludes the strip reserved by the dock.
+        // Position relative to the screen, not the work area: the dock floats
+        // over other windows and never reserves a strip of the desktop.
         let margin = px(key.edge_gap as f32);
         let (dock_x, dock_y) = dock_origin(
             screen,
@@ -506,12 +502,6 @@ impl App {
             margin,
         );
         let frame = DockFrame::new(edge, (dock_x, dock_y), dock.height);
-        // A hidden dock leaves the whole screen to maximized windows.
-        let strip = if self.config.hides_automatically() {
-            0
-        } else {
-            (dock.height + margin + px(key.window_gap as f32)) as i32
-        };
         // The resting dock's box on screen: across the edge it is as deep as
         // the layout is tall.
         let (box_width, box_height) = if edge.is_vertical() {
@@ -712,26 +702,10 @@ impl App {
         self.place_windows()?;
         self.schedule_trim();
         self.render()?;
-        // Last: reserving space is a synchronous call to Explorer (40-60 ms
-        // measured), and the dock is already on screen meanwhile.
-        let automatic = self.config.hides_automatically();
-        if self.edge_free
-            && let Some(appbar) = &mut self.appbar
-        {
-            // Auto-hide reserves zero height. Moving the dock must never
-            // change the destination monitor's work area.
-            let reservation = if automatic {
-                primary_monitor().map_or(screen, |primary| primary.screen)
-            } else {
-                screen
-            };
-            let side = match edge {
-                DockEdge::Bottom => Edge::Bottom,
-                DockEdge::Left => Edge::Left,
-                DockEdge::Right => Edge::Right,
-            };
-            appbar.reserve(side, reservation, strip);
-        }
+        // The dock never claims a strip of the work area: an always-visible
+        // dock overlays other windows (full-screen ones included) instead of
+        // shrinking them, and a dock that hides automatically leaves them the
+        // whole work area as well.
         self.sync_dock_mirrors(screen)?;
         self.sync_desktop_corner();
         Ok(())
