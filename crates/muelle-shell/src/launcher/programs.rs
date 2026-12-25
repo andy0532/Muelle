@@ -66,42 +66,19 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
 /// the app's tray icon does. Falls back to [`open`] for apps without a
 /// way to ask, or when the window cannot be shown at all.
 pub fn reopen(id: &str) -> Result<(), LaunchError> {
-    let started = Instant::now();
     let Some(arguments) = crate::tracker::tray_reopen_arguments(id) else {
-        crate::log::line(&format!("reabrir {id}: sin argumentos de bandeja"));
         return open(id);
     };
     let hidden = crate::tracker::hidden_main_windows(id);
-    crate::log::line(&format!(
-        "reabrir {id}: ocultas={hidden:?} argumentos={arguments}"
-    ));
     // Nothing hidden: a normal launch is all there is to do.
     if hidden.is_empty() {
         return open(id);
     }
     let outcome = shell_execute(PCWSTR::null(), id, Some(arguments));
-    let target = canonical_program_path(id);
-    let dir = start_folder(target.as_ref());
-    crate::log::line(&format!(
-        "reabrir {id}: shell ok={} en {} ms destino={target} dir={} weixin={}",
-        outcome.is_ok(),
-        started.elapsed().as_millis(),
-        dir.is_some(),
-        weixin_process_count()
-    ));
     if outcome.is_ok() && wait_for_window(&hidden) {
-        crate::log::line(&format!(
-            "reabrir {id}: visible en {} ms",
-            started.elapsed().as_millis()
-        ));
         return Ok(());
     }
-    let fallback = bring_hidden_windows_back(&hidden);
-    crate::log::line(&format!(
-        "reabrir {id}: alternativo={fallback} en {} ms",
-        started.elapsed().as_millis()
-    ));
-    if fallback {
+    if bring_hidden_windows_back(&hidden) {
         return Ok(());
     }
     outcome
@@ -116,20 +93,10 @@ const REOPEN_WAIT: Duration = Duration::from_millis(2_500);
 /// an empty list is not required.
 fn wait_for_window(hidden: &[isize]) -> bool {
     let started = Instant::now();
-    let mut last_count = weixin_process_count();
-    let mut tick = 0u32;
     loop {
         let visible = hidden
             .iter()
             .any(|&raw| unsafe { IsWindowVisible(HWND(raw as *mut _)).as_bool() });
-        let count = weixin_process_count();
-        if visible || count != last_count || tick % 12 == 0 {
-            crate::log::line(&format!(
-                "reabrir: espera {} ms visible={visible} weixin={count}",
-                started.elapsed().as_millis()
-            ));
-            last_count = count;
-        }
         if visible {
             return true;
         }
@@ -137,40 +104,6 @@ fn wait_for_window(hidden: &[isize]) -> bool {
             return false;
         }
         std::thread::sleep(Duration::from_millis(25));
-        tick += 1;
-    }
-}
-
-fn weixin_process_count() -> usize {
-    use windows::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-        TH32CS_SNAPPROCESS,
-    };
-    // SAFETY: The snapshot is closed below; `entry` belongs to it and has its size set.
-    unsafe {
-        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return 0;
-        };
-        let mut entry = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut count = 0;
-        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
-        while more {
-            let len = entry
-                .szExeFile
-                .iter()
-                .position(|&unit| unit == 0)
-                .unwrap_or(entry.szExeFile.len());
-            if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case("Weixin.exe")
-            {
-                count += 1;
-            }
-            more = Process32NextW(snapshot, &mut entry).is_ok();
-        }
-        let _ = windows::Win32::Foundation::CloseHandle(snapshot);
-        count
     }
 }
 

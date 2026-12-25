@@ -237,9 +237,8 @@ struct Workers {
 
 impl Workers {
     fn new() -> Result<Self> {
-        let execute = |action: Action| {
-            let outcome = start_helper(action);
-            if let Err(error) = outcome {
+        let execute = |action| {
+            if let Err(error) = start_helper(action) {
                 muelle_shell::log::line(&format!("operación del shell: {error:#}"));
             }
         };
