@@ -322,6 +322,9 @@ impl App {
             self.update_fullscreen()?;
         }
         if hiding_changed {
+            // An always-visible dock must come back (or step aside) at once
+            // when the policy changes under a full-screen app.
+            self.update_fullscreen()?;
             // refresh has recomputed overlap for the new policy and geometry.
             self.hide_if_unused()?;
         }
