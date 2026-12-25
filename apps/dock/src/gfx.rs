@@ -54,8 +54,8 @@ use windows::{
     UI::{
         Color,
         Composition::{
-            CompositionDrawingSurface, CompositionGraphicsDevice, CompositionSurfaceBrush,
-            Compositor,
+            CompositionDrawingSurface, CompositionGraphicsDevice, CompositionStretch,
+            CompositionSurfaceBrush, Compositor,
         },
     },
     Win32::{
@@ -338,12 +338,13 @@ impl Gfx {
         })
     }
 
-    /// Creates a minimal opaque rounded rectangle (side `2·radius + 2`). A
-    /// *nine-grid* brush stretches it to any width without repainting or
-    /// distorting its corners during magnification.
+    /// Creates a minimal opaque rounded rectangle sized for `radius.ceil() + 1`
+    /// nine-grid insets (leaving a 2 px center strip) with `Stretch::Fill` so
+    /// a `CompositionNineGridBrush` drop-shadow mask stretches across the full
+    /// dock on Windows 10 instead of collapsing to a centered square.
     pub fn rounded_mask(&self, radius: f32) -> Result<CompositionSurfaceBrush> {
-        let side = (2.0 * radius).ceil() + 2.0;
-        self.draw(side as u32, side as u32, |dc| {
+        let side = (radius.ceil() + 1.0) * 2.0 + 2.0;
+        let brush = self.draw(side as u32, side as u32, |dc| {
             let shape = D2D1_ROUNDED_RECT {
                 rect: D2D_RECT_F {
                     left: 0.0,
@@ -360,7 +361,9 @@ impl Gfx {
                 dc.FillRoundedRectangle(&shape, &brush);
             }
             Ok(())
-        })
+        })?;
+        brush.SetStretch(CompositionStretch::Fill)?;
+        Ok(brush)
     }
 
     /// Opaque island silhouette with curved shoulders at the screen edge.
