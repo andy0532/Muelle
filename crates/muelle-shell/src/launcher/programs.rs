@@ -1,7 +1,7 @@
 //! Opens programs, files and folders, with the right to come to the front, and
 //! shows them in the file manager.
 
-use std::{borrow::Cow, sync::OnceLock};
+use std::{borrow::Cow, sync::OnceLock, time::{Duration, Instant}};
 use thiserror::Error;
 use windows::{
     Win32::{
@@ -19,7 +19,10 @@ use windows::{
                 Common::ITEMIDLIST, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
                 SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
             },
-            WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SW_SHOWNORMAL},
+            WindowsAndMessaging::{
+                GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible, SW_SHOWNORMAL,
+                SetForegroundWindow, ShowWindow, SwitchToThisWindow,
+            },
         },
     },
     core::{HSTRING, PCWSTR, w},
@@ -46,6 +49,80 @@ pub fn open(id: &str) -> Result<(), LaunchError> {
         return Ok(());
     }
     shell_execute(PCWSTR::null(), id, None)
+}
+
+/// Brings back the hidden main window of an app that keeps running in the
+/// notification area. First launches the program the way its own shortcut
+/// does (see [`crate::tracker::tray_reopen_arguments`]): the running app
+/// answers by showing its window, which keeps its own state in order.
+///
+/// Some security suites refuse to let the dock start another copy of a
+/// program: the new process dies before its first instruction and the
+/// window stays hidden. Only then are the hidden windows shown directly, as
+/// the app's tray icon does. Falls back to [`open`] for apps without a
+/// way to ask, or when the window cannot be shown at all.
+pub fn reopen(id: &str) -> Result<(), LaunchError> {
+    let Some(arguments) = crate::tracker::tray_reopen_arguments(id) else {
+        return open(id);
+    };
+    let outcome = shell_execute(PCWSTR::null(), id, Some(arguments));
+    if outcome.is_ok() && wait_for_window(id) {
+        return Ok(());
+    }
+    if bring_hidden_windows_back(id) {
+        return Ok(());
+    }
+    outcome
+}
+
+/// How long the running app may take to show its window after being asked:
+/// it starts, hands its request over and exits in about 200 ms.
+const REOPEN_WAIT: Duration = Duration::from_millis(700);
+
+/// Whether the hidden windows of `id` are gone (the app showed one) within
+/// [`REOPEN_WAIT`].
+fn wait_for_window(id: &str) -> bool {
+    let started = Instant::now();
+    loop {
+        if crate::tracker::hidden_main_windows(id).is_empty() {
+            return true;
+        }
+        if started.elapsed() >= REOPEN_WAIT {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Shows the hidden main windows of `id` and gives the first one the focus.
+/// `true` when one of them came back visible.
+fn bring_hidden_windows_back(id: &str) -> bool {
+    let windows = crate::tracker::hidden_main_windows(id);
+    let mut shown = false;
+    for &raw in &windows {
+        let window = HWND(raw as *mut _);
+        // SAFETY: Calls on a window handle from a fresh snapshot. A window
+        // that is gone refuses them without effect.
+        unsafe {
+            // SW_SHOWNORMAL only changes the window's final state: hidden
+            // windows that are not minimized simply come back visible.
+            let _ = ShowWindow(window, SW_SHOWNORMAL);
+            shown |= IsWindowVisible(window).as_bool();
+        }
+    }
+    if let Some(&raw) = windows.first() {
+        let front = HWND(raw as *mut _);
+        allow_foreground();
+        // SAFETY: Same snapshot; Windows may refuse the focus request, in
+        // which case the window is still back on screen.
+        unsafe {
+            let _ = SetForegroundWindow(front);
+            if GetForegroundWindow() != front {
+                SwitchToThisWindow(front, true);
+            }
+        }
+    }
+    shown
 }
 
 /// Whether `id` is File Explorer's own program, as the dock pins it.

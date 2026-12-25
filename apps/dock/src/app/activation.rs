@@ -1002,9 +1002,25 @@ impl App {
         let pin_explorer = self.config.pin_explorer;
         let icons = &self.icons;
         let names = &self.names;
-        // An app that only hid its window is still open: it keeps its icon
-        // and its dot.
-        let hidden = self.tracker.hidden_apps();
+        // Apps whose process is alive with only hidden windows (an app closed
+        // to the notification area, like WeChat) still count as running, so
+        // their Dock icon stays there with its dot. An app bouncing open is
+        // left out, so its bounce ends when a window actually shows up. A
+        // pinned app stays while its process lives; an open app that is not
+        // pinned only stays while its hidden main window exists. This also
+        // covers apps hidden before Muelle started.
+        let mut hidden = self.tracker.hidden_apps();
+        for app in self.roster.apps() {
+            let id = app.id;
+            let keep_running = tracker::is_program(&id)
+                && !self.windows.iter().any(|window| window.app_id == id)
+                && !self.bounces.get(&id).is_some_and(|bounce| bounce.launching)
+                && tracker::is_running(&id)
+                && (self.roster.is_pinned(&id) || tracker::has_hidden_main_window(&id));
+            if keep_running && !hidden.contains(&id) {
+                hidden.push(id);
+            }
+        }
         let mut changed = refined
             | self.roster.sync_with_recent(
                 self.windows
