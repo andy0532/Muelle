@@ -309,9 +309,13 @@ fn start_helper(action: Action) -> Result<()> {
         .arg(FLAG)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        // A launched app may inherit a standard handle. Waiting for a stderr
-        // pipe to close could then hold this slot for that app's entire life.
-        .stderr(Stdio::inherit())
+        // Inheriting the dock's own stderr forwards whatever handle it was
+        // started with. When that launcher has already exited (a setup script,
+        // a terminal, a logon task) the handle is no longer usable and Windows
+        // ends the helper before its first instruction (exit code 5). NUL is
+        // always valid, and unlike a pipe it never holds this slot waiting on
+        // an app that inherited it.
+        .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .context("no se pudo iniciar el auxiliar del shell")?;
