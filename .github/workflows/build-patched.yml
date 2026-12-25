@@ -1,0 +1,40 @@
+name: Build patched dock
+
+# Builds an unsigned muelle.exe with the local "running in notification area"
+# patch so it can be downloaded from the run's artifacts.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build dock (release, no LTO for speed)
+        shell: pwsh
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release -p muelle
+
+      - name: Stage artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item target/release/muelle.exe out/
+          Get-Item out/muelle.exe | Select-Object Name, Length, LastWriteTime | Format-List
+          (Get-FileHash out/muelle.exe -Algorithm SHA256).Hash
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muelle-patched
+          path: out/muelle.exe
+          if-no-files-found: error
