@@ -33,10 +33,10 @@ use windows::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, IDC_ARROW, KillTimer, LoadCursorW,
                 MA_NOACTIVATE, PostMessageW, RegisterClassW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
                 SWP_SHOWWINDOW, SetCursor, SetTimer, SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP,
-                WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN,
-                WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SETCURSOR,
-                WM_TIMER, WNDCLASSW, WNDPROC, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+                WM_CANCELMODE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN,
+                WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+                WM_SETCURSOR, WM_TIMER, WNDCLASSW, WNDPROC, WS_EX_NOACTIVATE,
+                WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
             },
         },
     },
@@ -313,7 +313,7 @@ impl MediaPopup {
         unsafe {
             let _ = ShowWindow(popup.hwnd, SW_SHOWNOACTIVATE);
         }
-        popup.keyboard = MusicKeyboard::acquire(popup.hwnd);
+        popup.keyboard = MusicKeyboard::acquire_or_close(popup.hwnd);
         Ok(popup)
     }
 
@@ -667,7 +667,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM)
     let event = match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => return LRESULT(1),
-        WM_CLOSE => PopupEvent::Close,
+        // Windows, or its panel in front, did not give up the focus.
+        WM_CLOSE | WM_CANCELMODE => PopupEvent::Close,
         WM_ACTIVATE if w.0 & 0xffff == 0 => {
             unsafe {
                 let _ = PostMessageW(Some(hwnd), FOCUS_LOST, WPARAM(0), LPARAM(0));

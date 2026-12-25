@@ -94,6 +94,29 @@ fn native_switcher_freezes_deadlines_ignores_queued_ticks_and_resumes_the_remain
 }
 
 #[test]
+#[ignore = "Owned offscreen windows only; no focus session, input or system preferences change"]
+fn native_still_mascot_puts_its_laptop_away_with_the_work() -> Result<()> {
+    let _queue = queue()?;
+    let mut fixture = Fixture::new()?;
+    let place = mount(&mut fixture)?;
+    let app = &mut fixture.app;
+    let at_work = |app: &App| (app.companion.view.as_ref()).is_some_and(Companion::working);
+    // No session runs, but it still sits at its laptop.
+    if let Some(view) = app.companion.view.as_mut() {
+        view.work(&app.gfx, true)?;
+    }
+    assert!(app.reuse_companion(place, 1.0)?);
+    assert!(at_work(app), "with motion, its next act does it");
+    if let Some(view) = app.companion.view.as_mut() {
+        view.set_motion(false)?;
+    }
+    assert!(app.reuse_companion(place, 1.0)?);
+    assert!(!at_work(app));
+    app.suspend_companion();
+    Ok(())
+}
+
+#[test]
 #[ignore = "Owned offscreen windows only; no real switcher, focus or system preferences"]
 fn native_paused_mascot_waits_for_bar_space_and_disposes_on_opt_out() -> Result<()> {
     let _queue = queue()?;

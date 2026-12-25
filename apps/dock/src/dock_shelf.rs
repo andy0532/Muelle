@@ -9,8 +9,8 @@ use windows::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
         System::Ole::IDropTarget,
         UI::WindowsAndMessaging::{
-            DefWindowProcW, MA_NOACTIVATE, PostMessageW, WM_ACTIVATE, WM_APP, WM_CLOSE,
-            WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
+            DefWindowProcW, MA_NOACTIVATE, PostMessageW, WM_ACTIVATE, WM_APP, WM_CANCELMODE,
+            WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
             WM_MOUSEMOVE,
         },
     },
@@ -334,7 +334,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     let event = match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => return LRESULT(1),
-        WM_CLOSE => PopupEvent::Close,
+        // The Windows panel in front did not give up the focus.
+        WM_CLOSE | WM_CANCELMODE => PopupEvent::Close,
         // As the usage panel: look again once the focus has settled.
         WM_ACTIVATE if w.0 & 0xffff == 0 => {
             // SAFETY: Posting to our own window.

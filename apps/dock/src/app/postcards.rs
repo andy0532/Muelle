@@ -51,8 +51,10 @@ impl App {
         let mailbox = (self.postcards.mailbox).get_or_insert_with(Mailbox::load);
         let card = mailbox.card(&today);
         self.show_postcard(card, super::companion::companion_motion())?;
-        // Only once it is on screen: a card that failed comes again.
-        if let Some(mailbox) = &mut self.postcards.mailbox {
+        // Only once it is on screen to stay: a card that failed comes again.
+        let stays =
+            matches!(&self.postcards.shown, Some(Shown::Card(card, _)) if card.has_keyboard());
+        if stays && let Some(mailbox) = &mut self.postcards.mailbox {
             mailbox.open(&today, card);
             if let Err(error) = mailbox.save() {
                 log::line(&format!("guardar el buzón de postales: {error:#}"));

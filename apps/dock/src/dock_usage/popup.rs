@@ -12,7 +12,8 @@ use windows::{
         UI::WindowsAndMessaging::{
             DefWindowProcW, DestroyWindow, HWND_TOPMOST, MA_NOACTIVATE, PostMessageW,
             SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP,
-            WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEWHEEL,
+            WM_CANCELMODE, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
+            WM_MOUSEWHEEL,
         },
     },
     core::{Interface, w},
@@ -105,7 +106,7 @@ pub struct UsagePopup {
 impl UsagePopup {
     pub fn open(gfx: &Gfx, context: Context, reading: Reading) -> Result<Self> {
         let mut popup = Self::show(gfx, context, reading)?;
-        popup.keyboard = MusicKeyboard::acquire(popup.hwnd);
+        popup.keyboard = MusicKeyboard::acquire_or_close(popup.hwnd);
         Ok(popup)
     }
 
@@ -308,7 +309,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM)
     let event = match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => return LRESULT(1),
-        WM_CLOSE => PopupEvent::Close,
+        // Windows, or its panel in front, did not give up the focus.
+        WM_CLOSE | WM_CANCELMODE => PopupEvent::Close,
         // Sent while the focus moves, even by our own `Drop`: look again once
         // it has settled.
         WM_ACTIVATE if w.0 & 0xffff == 0 => {

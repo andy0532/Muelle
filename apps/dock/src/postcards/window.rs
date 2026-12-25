@@ -144,6 +144,11 @@ impl Postcard {
         })
     }
 
+    /// Without it, it is about to close.
+    pub fn has_keyboard(&self) -> bool {
+        self.sheet.has_keyboard()
+    }
+
     pub fn hwnd(&self) -> HWND {
         self.sheet.hwnd
     }

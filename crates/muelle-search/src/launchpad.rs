@@ -122,10 +122,24 @@ impl Screen {
                     | Slot::More(_)
             )
         };
-        let Some(area) = from.and_then(|slot| self.area(slot)) else {
+        let Some(mut area) = from.and_then(|slot| self.area(slot)) else {
             return self.cells.iter().map(|&(s, _)| s).find(openable);
         };
         let middle = |a: Area| (a.left + a.width / 2.0, a.top + a.height / 2.0);
+        if let Some(Slot::Card(group)) = from
+            && dx != 0
+        {
+            // Nothing is level with a card's middle: leave from the end of
+            // its first row of icons.
+            let row = (self.cells.iter())
+                .filter(|(slot, _)| matches!(slot, Slot::Preview(g, _) if *g == group))
+                .map(|&(_, icon)| icon);
+            let top = row.clone().map(|icon| icon.top).fold(f32::MAX, f32::min);
+            area = row
+                .filter(|icon| icon.top == top)
+                .max_by(|a, b| (a.left * dx as f32).total_cmp(&(b.left * dx as f32)))
+                .unwrap_or(area);
+        }
         let (x, y) = middle(area);
         self.cells
             .iter()
@@ -599,8 +613,19 @@ pub fn added_lately() -> Vec<String> {
             }
         }
     }
+    newest_first(found)
+}
+
+/// Each name once: an app may have a shortcut for everyone and one of the user.
+fn newest_first(mut found: Vec<(SystemTime, String)>) -> Vec<String> {
     found.sort_by_key(|(created, _)| std::cmp::Reverse(*created));
-    found.into_iter().map(|(_, name)| name).collect()
+    let mut names: Vec<String> = Vec::with_capacity(found.len());
+    for (_, name) in found {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
 }
 
 #[cfg(test)]
@@ -734,6 +759,26 @@ mod tests {
         assert_eq!(laid.neighbour(first, 1, 0), Some(Slot::Pinned(1)));
         assert_eq!(laid.neighbour(first, -1, 0), first);
         assert_eq!(laid.neighbour(first, 0, 1), Some(Slot::Recommended(0)));
+    }
+
+    #[test]
+    fn arrows_leave_a_category_card_for_the_one_beside_it() {
+        for (width, height) in [(1920.0, 1080.0), (1280.0, 720.0)] {
+            let laid = screen(width, height, 8, 0, Apps::Cards(&[9, 1, 9]), 0);
+            let card = |group| Some(Slot::Card(group));
+            assert_eq!(laid.neighbour(card(0), 1, 0), Some(Slot::Preview(1, 0)));
+            assert_eq!(laid.neighbour(card(1), 1, 0), Some(Slot::Preview(2, 0)));
+            assert_eq!(laid.neighbour(card(1), -1, 0), Some(Slot::Preview(0, 1)));
+            assert_eq!(laid.neighbour(card(0), -1, 0), card(0));
+        }
+    }
+
+    #[test]
+    fn an_app_with_two_new_shortcuts_is_recommended_once() {
+        let at = |days| SystemTime::UNIX_EPOCH + Duration::from_secs(days * 86_400);
+        let found = [(1, "Paint"), (3, "Editor"), (2, "Player"), (2, "Editor")]
+            .map(|(day, name): (u64, &str)| (at(day), name.to_string()));
+        assert_eq!(newest_first(found.into()), ["Editor", "Player", "Paint"]);
     }
 
     #[test]

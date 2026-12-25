@@ -475,9 +475,18 @@ impl App {
     }
 
     fn open_slot(&mut self, slot: Slot) -> Action {
-        if let (Slot::More(group), Some(launch)) = (slot, &mut self.launch) {
-            launch.look_into(group);
-            return Action::Redraw;
+        if let Some(launch) = &mut self.launch {
+            match slot {
+                Slot::More(group) | Slot::Card(group) => {
+                    launch.look_into(group);
+                    return Action::Redraw;
+                }
+                Slot::Back => {
+                    launch.look_out();
+                    return Action::Redraw;
+                }
+                _ => {}
+            }
         }
         let Some((kind, target)) = self
             .launch

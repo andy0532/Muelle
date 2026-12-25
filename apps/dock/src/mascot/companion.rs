@@ -559,6 +559,11 @@ impl Companion {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub fn working(&self) -> bool {
+        self.desk.is_some()
+    }
+
     /// What it holds takes the pointer too, from now on.
     fn fit_hit(&mut self) {
         if self.still && !self.is_paused() {

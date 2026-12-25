@@ -257,7 +257,23 @@ impl App {
                 .map(|due| now + due.saturating_duration_since(at));
             self.arm_companion(wait);
         }
+        self.update_still_companion()?;
         Ok(true)
+    }
+
+    /// With motion, the next act brings its laptop and its postcard up to
+    /// date. Without it there is no next act.
+    fn update_still_companion(&mut self) -> anyhow::Result<()> {
+        if (self.companion.view.as_ref()).is_none_or(Companion::motion) {
+            return Ok(());
+        }
+        let working = self.focusing();
+        let mail = !working && self.postcard_waiting();
+        if let Some(view) = self.companion.view.as_mut() {
+            view.carry(&self.gfx, mail)?;
+            view.work(&self.gfx, working)?;
+        }
+        Ok(())
     }
 
     /// Nothing shows (the dock is hidden): one timer, at the next visit to

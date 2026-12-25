@@ -6,12 +6,12 @@ use anyhow::Result;
 use muelle_search::input::{Edit, edit_key};
 use muelle_shell::launcher::{self, PanelFocus};
 use windows::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, LPARAM, WPARAM},
     UI::{
         Input::KeyboardAndMouse::{GetKeyState, SetFocus, VIRTUAL_KEY},
         WindowsAndMessaging::{
-            GetForegroundWindow, GetShellWindow, IsIconic, IsWindow, IsWindowVisible,
-            SetForegroundWindow,
+            GetForegroundWindow, GetShellWindow, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
+            SetForegroundWindow, WM_CANCELMODE,
         },
     },
 };
@@ -47,6 +47,18 @@ impl MusicKeyboard {
                 panel: None,
             })
         }
+    }
+    /// For a popup that only closes by losing the keyboard: if Windows refuses
+    /// it, `owner` gets `WM_CANCELMODE`, as when a panel does not give way.
+    pub(crate) fn acquire_or_close(owner: HWND) -> Option<Self> {
+        let keyboard = Self::acquire(owner);
+        if keyboard.is_none() {
+            // SAFETY: Posting to our own window.
+            unsafe {
+                let _ = PostMessageW(Some(owner), WM_CANCELMODE, WPARAM(0), LPARAM(0));
+            }
+        }
+        keyboard
     }
     /// Whether a Windows panel is still closing to give up the focus.
     pub(crate) fn waiting(&self) -> bool {
@@ -120,7 +132,7 @@ impl MenuBar {
         if self
             .keyboard
             .as_ref()
-            .is_some_and(|keyboard| !keyboard.owns_focus())
+            .is_some_and(|keyboard| !keyboard.waiting() && !keyboard.owns_focus())
         {
             self.dismiss_island(gfx)?;
         }

@@ -10,8 +10,8 @@ use windows::{
         UI::WindowsAndMessaging::{
             DefWindowProcW, DestroyWindow, HWND_TOPMOST, KillTimer, MA_NOACTIVATE, PostMessageW,
             SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer, SetWindowPos, ShowWindow, WM_ACTIVATE,
-            WM_APP, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-            WM_MOUSEWHEEL, WM_TIMER,
+            WM_APP, WM_CANCELMODE, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP,
+            WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_TIMER,
         },
     },
     core::{Interface, w},
@@ -101,13 +101,17 @@ impl Sheet {
         Ok(sheet)
     }
 
-    /// Shows it and takes the keyboard.
+    /// Shows it and takes the keyboard, or closes (`Event::Close`) without it.
     pub fn show(&mut self) {
         // SAFETY: Our own live window.
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
         }
-        self.keyboard = MusicKeyboard::acquire(self.hwnd);
+        self.keyboard = MusicKeyboard::acquire_or_close(self.hwnd);
+    }
+
+    pub fn has_keyboard(&self) -> bool {
+        self.keyboard.is_some()
     }
 
     pub fn lost_focus(&self) -> bool {
@@ -167,7 +171,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     let event = match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => return LRESULT(1),
-        WM_CLOSE => Event::Close,
+        // Windows, or its panel in front, did not give up the focus.
+        WM_CLOSE | WM_CANCELMODE => Event::Close,
         // As the shelf: look again once the focus has settled.
         WM_ACTIVATE if w.0 & 0xffff == 0 => {
             // SAFETY: Posting to our own window.
