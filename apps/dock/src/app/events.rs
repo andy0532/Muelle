@@ -226,7 +226,7 @@ pub fn dock_shelf_popup_event(hwnd: HWND, event: crate::dock_shelf::PopupEvent) 
     });
 }
 
-pub fn postcard_event(hwnd: HWND, event: crate::postcards::window::Event) {
+pub fn postcard_event(hwnd: HWND, event: crate::postcards::sheet::Event) {
     with_app("postal de la mascota", |app| {
         app.handle_postcard_event(hwnd, event)
     });

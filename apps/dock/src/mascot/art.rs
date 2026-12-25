@@ -300,6 +300,8 @@ const MAIL: &[&str] = &[
     "kkkkkkkkkkkkk",
 ];
 
+pub(super) const MAIL_WIDTH: usize = MAIL[0].len();
+
 /// The envelope at `cell` pixels a cell, whole ones except in the menu bar.
 pub(super) fn mail_image(cell: f32, on_bar: bool) -> IconImage {
     let rows: Vec<Vec<u8>> = MAIL.iter().map(|row| row.as_bytes().to_vec()).collect();

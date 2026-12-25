@@ -31,6 +31,25 @@ pub fn text() -> &'static Texts {
     of(crate::strings::language())
 }
 
+/// The album's name.
+pub fn album() -> &'static str {
+    match crate::strings::language() {
+        Language::Ar => "البطاقات البريدية",
+        Language::Bn => "পোস্টকার্ড",
+        Language::De => "Postkarten",
+        Language::Es => "Postales",
+        Language::Fa => "کارت‌پستال‌ها",
+        Language::Fr => "Cartes postales",
+        Language::Hi => "पोस्टकार्ड",
+        Language::Ko => "엽서",
+        Language::Pt => "Cartões-postais",
+        Language::Ru => "Открытки",
+        Language::Tr => "Kartpostallar",
+        Language::Zh | Language::ZhTw => "明信片",
+        Language::En | Language::Auto => "Postcards",
+    }
+}
+
 fn of(language: Language) -> &'static Texts {
     match language {
         Language::Ar => &ar::TEXT,

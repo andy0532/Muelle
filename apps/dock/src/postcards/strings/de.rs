@@ -52,6 +52,83 @@ pub static TEXT: Texts = Texts {
             "Chinesische Mauer",
             "Ich lief, bis der Akku leer war. Die Mauer ging weiter.",
         ),
+        (
+            "Venedig",
+            "Ich fragte nach der Hauptstraße. Man zeigte aufs Wasser.",
+        ),
+        (
+            "Santorin",
+            "Alles weiß und blau. Endlich bleibt jemand bei seinem Design.",
+        ),
+        (
+            "Amazonas-Regenwald",
+            "Ein Ara spricht mir alles nach. Deinen Namen kann er schon.",
+        ),
+        (
+            "Safari in Afrika",
+            "Die Giraffe ist auf jedem Foto. Na ja, ihre Knie.",
+        ),
+        (
+            "New York",
+            "Die Stadt, die niemals schläft. Ich schon, um neun.",
+        ),
+        (
+            "Tulpenfelder",
+            "Ich wollte alle zählen. Bei drei kam ich durcheinander.",
+        ),
+        (
+            "Verschneite Hütte",
+            "Kamin, Decke, heiße Schokolade. Fast wäre ich geblieben.",
+        ),
+        (
+            "London",
+            "Ich wartete auf einen roten Bus. Dann kamen drei auf einmal.",
+        ),
+        (
+            "Taj Mahal",
+            "22 Jahre Bauzeit. Deine Frist kann einen Tag warten.",
+        ),
+        ("Petra", "Eine Stadt, in Fels gehauen. Ganz ohne Strg+Z."),
+        (
+            "Rio de Janeiro",
+            "Ich habe Samba gelernt. Mehr oder weniger.",
+        ),
+        (
+            "Kyoto",
+            "Tausend rote Tore gezählt. Keines wollte ein Passwort.",
+        ),
+        (
+            "Grand Canyon",
+            "Ich habe deinen Namen gerufen. Das Echo grüßt zurück.",
+        ),
+        (
+            "Kappadokien",
+            "Ich war im Ballon. Von oben wirkt deine To-do-Liste winzig.",
+        ),
+        (
+            "Osterinsel",
+            "Wer zuerst blinzelt, verliert. Ich habe verloren.",
+        ),
+        (
+            "Atlantis",
+            "Gefunden! Den Standort soll ich aber nicht teilen.",
+        ),
+        (
+            "Der Mars",
+            "Nachrichten brauchen hier zwanzig Minuten. Schreib früh.",
+        ),
+        (
+            "Süßigkeitenland",
+            "Ich habe nur ein Haus probiert. Na gut, zwei.",
+        ),
+        (
+            "Vor 150 Millionen Jahren",
+            "Alle sehr nett. Das Ende habe ich nicht verraten.",
+        ),
+        (
+            "In deinem PC",
+            "Schön warm hier. Ich habe den Lüfter von dir gegrüßt.",
+        ),
     ],
     notes: [
         [

@@ -12,33 +12,29 @@ use muelle_config::MascotCharacter;
 use muelle_shell::icons::IconImage;
 use windows::{
     Foundation::TimeSpan,
-    UI::Composition::{
-        AnimationDelayBehavior, CompositionBitmapInterpolationMode, CompositionStretch,
-        ContainerVisual, Desktop::DesktopWindowTarget, Visual,
-    },
-    Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
-        System::WinRT::Composition::ICompositorDesktopInterop,
-        UI::WindowsAndMessaging::{
-            DefWindowProcW, DestroyWindow, HWND_TOPMOST, KillTimer, MA_NOACTIVATE, PostMessageW,
-            SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer, SetWindowPos, ShowWindow, WM_ACTIVATE,
-            WM_APP, WM_CLOSE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_TIMER,
+    UI::{
+        Color,
+        Composition::{
+            AnimationDelayBehavior, CompositionBitmapInterpolationMode, CompositionBrush,
+            CompositionStretch, CompositionSurfaceBrush, ContainerVisual,
         },
     },
-    core::{HSTRING, Interface, h, w},
+    Win32::Foundation::{HWND, RECT},
+    core::{HSTRING, Interface, h},
 };
 use windows_numerics::{Vector2, Vector3};
 
-use super::{Card, decode};
+use super::{
+    Card,
+    album::{BORDER, PAPER},
+    decode,
+    sheet::{Event, Next, Sheet},
+    strings,
+};
 use crate::{
-    dock_media::popup::create_window,
     gfx::{Gfx, Ink, LabelBrush},
-    mascot::{
-        self,
-        companion::{Spot, Toward},
-    },
-    menubar::{keyboard::MusicKeyboard, short_date},
-    weather::close_tree,
+    mascot::{self, companion::Spot},
+    menubar::short_date,
 };
 
 /// Sizes in cells, the squares the pixel art is made of.
@@ -47,10 +43,13 @@ const CARD: (f32, f32) = (120.0, 92.0);
 const ENVELOPE: (f32, f32) = (128.0, 97.0);
 const FLAP: f32 = 52.0;
 /// The window: the envelope at the bottom, and room for the card over it.
-const CANVAS: (f32, f32) = (132.0, 193.0);
+pub(super) const CANVAS: (f32, f32) = (132.0, 193.0);
 const ENVELOPE_TOP: f32 = CANVAS.1 - ENVELOPE.1 - 1.0;
 /// Where the card ends up, once the envelope is gone.
 const CARD_TOP: f32 = CANVAS.1 - CARD.1 - 12.0;
+/// The way to the album, under the card.
+const ALBUM: (f32, f32) = (64.0, 9.5);
+const ALBUM_TOP: f32 = CANVAS.1 - ALBUM.1 - 0.5;
 /// A cell, in logical pixels.
 const CELL: f32 = 3.0;
 
@@ -67,55 +66,25 @@ const READY: u64 = 2120;
 const TURN_AFTER: u64 = 2400;
 const TURN: u64 = 360;
 
-const TURN_TIMER: usize = 1;
-const FOCUS_LOST: u32 = WM_APP + 1;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Event {
-    Click(f32, f32),
-    /// Time to show the message, unless it was turned already.
-    Turn,
-    FocusLost,
-    Close,
-}
-
 pub struct Postcard {
-    hwnd: HWND,
-    target: DesktopWindowTarget,
+    sheet: Sheet,
     front: ContainerVisual,
     back: ContainerVisual,
-    /// The card at rest, in the window.
+    /// The card at rest and the way to the album, in the window.
     card: RECT,
+    album: RECT,
     ready: Instant,
     /// Whether it shows its back.
     turned: bool,
-    keyboard: Option<MusicKeyboard>,
 }
 
 /// The whole pixels of a cell: the art stays crisp, and the window fits in
 /// `room` pixels of height.
-fn cell(scale: f32, room: f32) -> f32 {
+pub(super) fn cell(scale: f32, room: f32) -> f32 {
     (CELL * scale)
         .round()
         .min((room / CANVAS.1).floor())
         .max(1.0)
-}
-
-/// The window's corner: next to `from`, on the side the card opens to, and
-/// inside `screen`.
-fn place(from: Spot, size: (i32, i32), screen: RECT) -> (i32, i32) {
-    let fit = |at: i32, low: i32, high: i32| at.min(high).max(low);
-    let (x, y) = (from.at.x, from.at.y);
-    let (left, top) = match from.toward {
-        Toward::Up => (x - size.0 / 2, y - size.1),
-        Toward::Down => (x - size.0 / 2, y),
-        Toward::Right => (x, y - size.1 / 2),
-        Toward::Left => (x - size.0, y - size.1 / 2),
-    };
-    (
-        fit(left, screen.left, screen.right - size.0),
-        fit(top, screen.top, screen.bottom - size.1),
-    )
 }
 
 impl Postcard {
@@ -132,109 +101,70 @@ impl Postcard {
         motion: bool,
     ) -> Result<Self> {
         let cell = cell(scale, (screen.bottom - screen.top) as f32 * 0.8);
-        let size = (CANVAS.0 * cell, CANVAS.1 * cell);
-        let (left, top) = place(from, (size.0 as i32, size.1 as i32), screen);
-        let hwnd = create_window(w!("MuellePostcard"), w!("Muelle"), Some(procedure))?;
-        let build = || -> Result<Self> {
-            // SAFETY: Our own live window; the position is only a move.
-            let target = unsafe {
-                SetWindowPos(
-                    hwnd,
-                    Some(HWND_TOPMOST),
-                    left,
-                    top,
-                    size.0 as i32,
-                    size.1 as i32,
-                    SWP_NOACTIVATE,
-                )?;
-                gfx.compositor
-                    .cast::<ICompositorDesktopInterop>()?
-                    .CreateDesktopWindowTarget(hwnd, true)?
-            };
-            let art = Art { gfx, cell };
-            let root = gfx.compositor.CreateContainerVisual()?;
-            root.SetSize(Vector2::new(size.0, size.1))?;
-            let front = art.front(card, character)?;
-            let back = art.back(card, character)?;
-            art.show(&back, false)?;
-            let paper = art.layer(CARD, (CANVAS.0 - CARD.0) / 2.0, CARD_TOP)?;
-            paper.Children()?.InsertAtTop(&front)?;
-            paper.Children()?.InsertAtTop(&back)?;
-            if motion {
-                let mouth = Vector2::new((from.at.x - left) as f32, (from.at.y - top) as f32);
-                art.play_opening(&root, &paper, mouth)?;
-            } else {
-                root.Children()?.InsertAtTop(&paper)?;
-            }
-            target.SetRoot(&root)?;
-            let x = left_of_card() * cell;
-            Ok(Self {
-                hwnd,
-                target,
-                front,
-                back,
-                card: RECT {
-                    left: x as i32,
-                    top: (CARD_TOP * cell) as i32,
-                    right: (x + CARD.0 * cell) as i32,
-                    bottom: ((CARD_TOP + CARD.1) * cell) as i32,
-                },
-                ready: Instant::now() + Duration::from_millis(if motion { READY } else { 0 }),
-                turned: false,
-                keyboard: None,
-            })
-        };
-        let mut shown = build().inspect_err(|_| {
-            // SAFETY: Our own window, which nothing owns yet.
-            unsafe {
-                let _ = DestroyWindow(hwnd);
-            }
-        })?;
-        let wait = TURN_AFTER + if motion { READY } else { 0 };
-        // SAFETY: Our own live window, and a timer on it that ends with it.
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-            SetTimer(Some(hwnd), TURN_TIMER, wait as u32, None);
+        let mut sheet = Sheet::new(gfx, from, (CANVAS.0 * cell, CANVAS.1 * cell), screen)?;
+        let art = Art { gfx, cell };
+        let front = art.front(card, character)?;
+        let back = art.back(card, character)?;
+        art.show(&back, false)?;
+        let paper = art.layer(CARD, left_of_card(), CARD_TOP)?;
+        paper.Children()?.InsertAtTop(&front)?;
+        paper.Children()?.InsertAtTop(&back)?;
+        let album = art.layer(ALBUM, (CANVAS.0 - ALBUM.0) / 2.0, ALBUM_TOP)?;
+        art.paper(&album, (0.0, 0.0), ALBUM)?;
+        let name = (2.0, 0.0, ALBUM.0 - 4.0, ALBUM.1);
+        art.text(&album, strings::album(), name, 4.8, 0.9)?;
+        if motion {
+            let mouth = Vector2::new(
+                (from.at.x - sheet.corner.0) as f32,
+                (from.at.y - sheet.corner.1) as f32,
+            );
+            art.play_opening(&sheet.root, &paper, mouth)?;
+            art.fade(&album, SETTLE, true)?;
+        } else {
+            sheet.root.Children()?.InsertAtTop(&paper)?;
         }
-        shown.keyboard = MusicKeyboard::acquire(hwnd);
-        Ok(shown)
+        sheet.root.Children()?.InsertAtTop(&album)?;
+        let area = |x: f32, y: f32, size: (f32, f32)| RECT {
+            left: (x * cell) as i32,
+            top: (y * cell) as i32,
+            right: ((x + size.0) * cell) as i32,
+            bottom: ((y + size.1) * cell) as i32,
+        };
+        let opening = if motion { READY } else { 0 };
+        sheet.turn_after(Some(TURN_AFTER + opening));
+        sheet.show();
+        Ok(Self {
+            sheet,
+            front,
+            back,
+            card: area(left_of_card(), CARD_TOP, CARD),
+            album: area((CANVAS.0 - ALBUM.0) / 2.0, ALBUM_TOP, ALBUM),
+            ready: Instant::now() + Duration::from_millis(opening),
+            turned: false,
+        })
     }
 
     pub fn hwnd(&self) -> HWND {
-        self.hwnd
+        self.sheet.hwnd
     }
 
-    /// Returns whether it closes.
-    pub fn handle(&mut self, gfx: &Gfx, event: Event) -> Result<bool> {
+    pub fn handle(&mut self, gfx: &Gfx, event: Event) -> Result<Next> {
         match event {
-            Event::Close => return Ok(true),
-            Event::FocusLost => {
-                return Ok(self.keyboard.as_ref().is_some_and(|kb| !kb.owns_focus()));
-            }
-            Event::Turn => {
-                if !self.turned {
-                    self.turn(gfx)?;
-                }
-            }
+            Event::Close => return Ok(Next::Close),
+            Event::FocusLost if self.sheet.lost_focus() => return Ok(Next::Close),
+            Event::Turn if !self.turned => self.turn(gfx)?,
+            Event::FocusLost | Event::Turn | Event::Page(_) => {}
             // The envelope is still opening.
             Event::Click(..) if Instant::now() < self.ready => {}
-            Event::Click(x, y) => {
-                let (x, y) = (x as i32, y as i32);
-                let card = self.card;
-                if x < card.left || x >= card.right || y < card.top || y >= card.bottom {
-                    return Ok(true);
-                }
-                self.turn(gfx)?;
-            }
+            Event::Click(x, y) if within(self.card, x, y) => self.turn(gfx)?,
+            Event::Click(x, y) if within(self.album, x, y) => return Ok(Next::Album),
+            Event::Click(..) => return Ok(Next::Close),
         }
-        Ok(false)
+        Ok(Next::Stay)
     }
 
     fn turn(&mut self, gfx: &Gfx) -> Result<()> {
-        // SAFETY: Our own window's timer: it is turned by now.
-        unsafe {
-            let _ = KillTimer(Some(self.hwnd), TURN_TIMER);
-        }
+        self.sheet.turn_after(None);
         self.turned = !self.turned;
         let (hides, shows) = if self.turned {
             (&self.front, &self.back)
@@ -249,34 +179,20 @@ impl Postcard {
     }
 }
 
-impl Drop for Postcard {
-    fn drop(&mut self) {
-        // Hands the focus back while the window still has it.
-        self.keyboard = None;
-        let root = self
-            .target
-            .Root()
-            .and_then(|root| root.cast::<ContainerVisual>());
-        let _ = self.target.SetRoot(None::<&Visual>);
-        let _ = self.target.Close();
-        if let Ok(root) = root {
-            close_tree(&root);
-        }
-        // SAFETY: Our own window, on its thread; its timer goes with it.
-        unsafe {
-            let _ = DestroyWindow(self.hwnd);
-        }
-    }
+fn within(area: RECT, x: f32, y: f32) -> bool {
+    (area.left..area.right).contains(&(x as i32)) && (area.top..area.bottom).contains(&(y as i32))
 }
 
 /// Korean breaks lines at its spaces, not between any two syllables as
-/// DirectWrite does: a word joiner holds each word together.
+/// DirectWrite does: a word joiner holds each word together, and shortcuts
+/// as Ctrl+Z.
 fn whole_words(text: &str) -> String {
     let hangul = |c: char| matches!(c, '\u{ac00}'..='\u{d7a3}');
     let mut whole = String::with_capacity(text.len());
     let mut last = ' ';
     for c in text.chars() {
-        if (hangul(last) && !c.is_whitespace()) || (hangul(c) && !last.is_whitespace()) {
+        let korean = (hangul(last) && !c.is_whitespace()) || (hangul(c) && !last.is_whitespace());
+        if korean || c == '+' {
             whole.push('\u{2060}');
         }
         whole.push(c);
@@ -300,9 +216,9 @@ fn ticks(ms: u64) -> TimeSpan {
 }
 
 /// Draws the pieces, `cell` pixels a cell.
-struct Art<'a> {
-    gfx: &'a Gfx,
-    cell: f32,
+pub(super) struct Art<'a> {
+    pub gfx: &'a Gfx,
+    pub cell: f32,
 }
 
 macro_rules! paper {
@@ -317,7 +233,7 @@ macro_rules! paper {
 
 impl Art<'_> {
     /// An empty layer, sized and placed in cells, that turns on its middle.
-    fn layer(&self, size: (f32, f32), x: f32, y: f32) -> Result<ContainerVisual> {
+    pub fn layer(&self, size: (f32, f32), x: f32, y: f32) -> Result<ContainerVisual> {
         let layer = self.gfx.compositor.CreateContainerVisual()?;
         let size = Vector2::new(size.0 * self.cell, size.1 * self.cell);
         layer.SetSize(size)?;
@@ -334,23 +250,85 @@ impl Art<'_> {
         x: f32,
         y: f32,
     ) -> Result<ContainerVisual> {
-        let compositor = &self.gfx.compositor;
-        let brush = compositor.CreateSurfaceBrushWithSurface(&self.gfx.image_surface(image)?)?;
-        brush.SetStretch(CompositionStretch::Fill)?;
+        let brush = self.image(image)?;
         brush.SetBitmapInterpolationMode(CompositionBitmapInterpolationMode::NearestNeighbor)?;
-        let sprite = compositor.CreateSpriteVisual()?;
-        sprite.SetBrush(&brush)?;
-        sprite.SetSize(Vector2::new(
-            image.width as f32 * self.cell,
-            image.height as f32 * self.cell,
-        ))?;
+        self.fill(
+            layer,
+            &brush.cast()?,
+            (x, y),
+            (image.width as f32, image.height as f32),
+        )
+    }
+
+    /// `image`, smaller than its own size.
+    pub fn thumbnail(
+        &self,
+        layer: &ContainerVisual,
+        image: &IconImage,
+        at: (f32, f32),
+        size: (f32, f32),
+    ) -> Result<()> {
+        self.fill(layer, &self.image(image)?.cast()?, at, size)?;
+        Ok(())
+    }
+
+    fn image(&self, image: &IconImage) -> Result<CompositionSurfaceBrush> {
+        let surface = self.gfx.image_surface(image)?;
+        let brush = self
+            .gfx
+            .compositor
+            .CreateSurfaceBrushWithSurface(&surface)?;
+        brush.SetStretch(CompositionStretch::Fill)?;
+        Ok(brush)
+    }
+
+    /// A plain rectangle.
+    pub fn block(
+        &self,
+        layer: &ContainerVisual,
+        at: (f32, f32),
+        size: (f32, f32),
+        color: Color,
+    ) -> Result<()> {
+        let brush = self.gfx.compositor.CreateColorBrushWithColor(color)?;
+        self.fill(layer, &brush.cast()?, at, size)?;
+        Ok(())
+    }
+
+    /// A sheet of the cards' paper, its corners cut by a cell.
+    pub fn paper(
+        &self,
+        layer: &ContainerVisual,
+        (x, y): (f32, f32),
+        (width, height): (f32, f32),
+    ) -> Result<()> {
+        for (inset, color) in [(0.0, BORDER), (1.0, PAPER)] {
+            for (dx, dy) in [(1.0, 0.0), (0.0, 1.0)] {
+                let (dx, dy) = (inset + dx, inset + dy);
+                let size = (width - 2.0 * dx, height - 2.0 * dy);
+                self.block(layer, (x + dx, y + dy), size, color)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn fill(
+        &self,
+        layer: &ContainerVisual,
+        brush: &CompositionBrush,
+        (x, y): (f32, f32),
+        (width, height): (f32, f32),
+    ) -> Result<ContainerVisual> {
+        let sprite = self.gfx.compositor.CreateSpriteVisual()?;
+        sprite.SetBrush(brush)?;
+        sprite.SetSize(Vector2::new(width * self.cell, height * self.cell))?;
         sprite.SetOffset(Vector3::new(x * self.cell, y * self.cell, 0.0))?;
         layer.Children()?.InsertAtTop(&sprite)?;
         Ok(sprite.cast()?)
     }
 
     /// `text` in a box given in cells, with the largest letters that fit.
-    fn text(
+    pub fn text(
         &self,
         layer: &ContainerVisual,
         text: &str,
@@ -408,7 +386,13 @@ impl Art<'_> {
             41.0 - face.height as f32,
         )?;
         let (title, message) = card.text();
-        self.text(&layer, &short_date(), (57.0, 15.0, 17.0, 18.0), 5.0, 0.7)?;
+        self.text(
+            &layer,
+            &short_date(card.date),
+            (57.0, 15.0, 17.0, 18.0),
+            5.0,
+            0.7,
+        )?;
         self.text(&layer, title, (4.0, 7.0, 31.0, 34.0), 5.6, 1.0)?;
         self.text(&layer, message, (7.0, 46.0, 106.0, 25.0), 6.2, 0.95)?;
         self.text(
@@ -453,7 +437,7 @@ impl Art<'_> {
         root.SetCenterPoint(Vector3::new(mouth.X, mouth.Y, 0.0))?;
         self.scale(root, GROW, Vector3::new(0.1, 0.1, 1.0), whole)?;
         // The flap turns on the envelope's edge, and its lining follows.
-        self.fade(&seal, UNSEAL)?;
+        self.fade(&seal, UNSEAL, false)?;
         self.scale(&flap, UNFOLD, whole, folded)?;
         lining.SetCenterPoint(Vector3::new(0.0, FLAP * self.cell, 0.0))?;
         self.scale(&lining, LINING, folded, whole)?;
@@ -462,8 +446,8 @@ impl Art<'_> {
         let inside = at(ENVELOPE_TOP + (ENVELOPE.1 - CARD.1) / 2.0);
         let out = at(1.0);
         self.slide(card, &[(RISE, inside, out), (SETTLE, out, at(CARD_TOP))])?;
-        self.fade(&behind, LEAVE)?;
-        self.fade(&ahead, LEAVE)
+        self.fade(&behind, LEAVE, false)?;
+        self.fade(&ahead, LEAVE, false)
     }
 
     fn scale(
@@ -483,12 +467,14 @@ impl Art<'_> {
         Ok(())
     }
 
-    fn fade(&self, visual: &ContainerVisual, time: (u64, u64)) -> Result<()> {
+    fn fade(&self, visual: &ContainerVisual, time: (u64, u64), comes: bool) -> Result<()> {
         let animation = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
-        animation.InsertKeyFrame(0.0, 1.0)?;
-        animation.InsertKeyFrame(1.0, 0.0)?;
+        let (from, to) = if comes { (0.0, 1.0) } else { (1.0, 0.0) };
+        animation.InsertKeyFrame(0.0, from)?;
+        animation.InsertKeyFrame(1.0, to)?;
         animation.SetDuration(span(time))?;
         animation.SetDelayTime(ticks(time.0))?;
+        animation.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
         visual.StartAnimation(h!("Opacity"), &animation)?;
         Ok(())
     }
@@ -521,31 +507,6 @@ impl Art<'_> {
             .compositor
             .CreateCubicBezierEasingFunction(Vector2::new(0.3, 0.0), Vector2::new(0.2, 1.0))?)
     }
-}
-
-unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    let event = match msg {
-        WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
-        WM_ERASEBKGND => return LRESULT(1),
-        WM_CLOSE => Event::Close,
-        // As the shelf: look again once the focus has settled.
-        WM_ACTIVATE if w.0 & 0xffff == 0 => {
-            // SAFETY: Posting to our own window.
-            unsafe {
-                let _ = PostMessageW(Some(hwnd), FOCUS_LOST, WPARAM(0), LPARAM(0));
-            }
-            return LRESULT(0);
-        }
-        FOCUS_LOST => Event::FocusLost,
-        // Escape.
-        WM_KEYDOWN if w.0 == 0x1b => Event::Close,
-        WM_TIMER if w.0 == TURN_TIMER => Event::Turn,
-        WM_LBUTTONUP => Event::Click(f32::from(l.0 as i16), f32::from((l.0 >> 16) as i16)),
-        // SAFETY: Standard forwarding of unhandled messages.
-        _ => return unsafe { DefWindowProcW(hwnd, msg, w, l) },
-    };
-    crate::app::postcard_event(hwnd, event);
-    LRESULT(0)
 }
 
 #[cfg(test)]

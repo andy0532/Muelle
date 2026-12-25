@@ -9,7 +9,7 @@
 
 use super::{
     Character, Face, Gfx, Place,
-    art::{cells, mail_image},
+    art::{MAIL_WIDTH, cells, mail_image},
     create_window,
     groove::{self, Groove},
     placement::{Geometry, Turn},
@@ -43,7 +43,7 @@ use windows::{
                 MA_NOACTIVATE, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_HIDEWINDOW,
                 SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetCursor,
                 SetWindowPos, ShowWindow, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-                WM_SETCURSOR, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+                WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
                 WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
             },
         },
@@ -77,6 +77,8 @@ pub enum Poke {
     Hover,
     /// A click: love, and two hops.
     Click,
+    /// A right click: the album of its postcards.
+    Album,
 }
 
 /// The pointer-catching window over the companion, while the pointer is on it.
@@ -148,6 +150,10 @@ unsafe extern "system" fn hit_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
         }
         WM_LBUTTONUP => {
             crate::app::companion_poke(Poke::Click);
+            LRESULT(0)
+        }
+        WM_RBUTTONUP => {
+            crate::app::companion_poke(Poke::Album);
             LRESULT(0)
         }
         // SAFETY: Default handling for our own window.
@@ -264,6 +270,14 @@ fn bar_cycle() -> Vec<Act> {
     ]
 }
 
+/// The room it needs at each side in the menu bar: for the largest workout,
+/// even before its art is cached, and for the envelope it holds out.
+fn insets(character: Character, body: (f32, f32)) -> (f32, f32) {
+    let (left, right) = workout::Rig::new(character, body, f32::MAX).insets();
+    let cell = body.0 / cells(character).0 as f32;
+    (left, right.max((MAIL_WIDTH as f32 - HELD_OVER) * cell))
+}
+
 /// The dock's walking range: from its resting place, right of the middle,
 /// up to 200 logical pixels left, inside the rim even on a tiny dock.
 fn stops(width: f32, body: f32, scale: f32) -> (f32, f32) {
@@ -338,8 +352,7 @@ impl Companion {
             "no hay espacio para la mascota en ese borde"
         );
         let on_bar = matches!(place, Place::Bar { .. });
-        // Reserve the largest workout footprint even before its art is cached.
-        let insets = workout::Rig::new(character, crab, f32::MAX).insets();
+        let insets = insets(character, crab);
         let (home, away) = if on_bar {
             // Leave room for the plates at both ends of the free stretch.
             let room = (turn.width - crab.0).max(0.0);
@@ -518,7 +531,12 @@ impl Companion {
 
     /// Where it hands its postcard over, if it carries one and stands still.
     pub fn hands_over(&self) -> Option<Spot> {
-        if self.mail.is_none() || !self.still || self.is_paused() {
+        self.mail.as_ref().and(self.stands_at())
+    }
+
+    /// Where it stands, if it stands still.
+    pub fn stands_at(&self) -> Option<Spot> {
+        if !self.still || self.is_paused() {
             return None;
         }
         let below = self.on_bar();
@@ -800,6 +818,7 @@ impl Companion {
         let (face, hops) = match poke {
             Poke::Hover => (&self.happy, 1),
             Poke::Click => (&self.love, 2),
+            Poke::Album => return Ok(None),
         };
         self.show(face)?;
         if self.motion {

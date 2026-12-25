@@ -46,6 +46,65 @@ pub static TEXT: Texts = Texts {
             "The Great Wall",
             "I walked until my battery ran out. The wall kept going.",
         ),
+        (
+            "Venice",
+            "I asked for the main street. They pointed at the water.",
+        ),
+        (
+            "Santorini",
+            "Everything is white and blue. Someone picked a theme and kept it.",
+        ),
+        (
+            "Amazon rainforest",
+            "A macaw repeats everything I say. It knows your name now.",
+        ),
+        (
+            "African safari",
+            "The giraffe is in every photo. Well, its knees are.",
+        ),
+        ("New York", "The city that never sleeps. I do, at nine."),
+        (
+            "Tulip fields",
+            "I tried to count them all. I lost track at three.",
+        ),
+        (
+            "Snowy cabin",
+            "Fireplace, blanket, hot chocolate. I almost didn't come back.",
+        ),
+        ("London", "I waited for a red bus. Three came at once."),
+        (
+            "Taj Mahal",
+            "It took them 22 years. Your deadline can wait a day.",
+        ),
+        ("Petra", "A city carved into the rock. No Ctrl+Z here."),
+        ("Rio de Janeiro", "I learned to samba. More or less."),
+        (
+            "Kyoto",
+            "I counted a thousand red gates. None asked for a password.",
+        ),
+        ("Grand Canyon", "I shouted your name. The echo says hi too."),
+        (
+            "Cappadocia",
+            "I went up in a balloon. Your to-do list looks tiny from there.",
+        ),
+        ("Easter Island", "We had a staring contest. I lost."),
+        (
+            "Atlantis",
+            "I found it. They asked me not to share the location.",
+        ),
+        (
+            "Mars",
+            "Messages take twenty minutes from here. Write early.",
+        ),
+        ("Candy land", "I only tasted one house. All right, two."),
+        (
+            "150 million years ago",
+            "Everyone was lovely. I didn't tell them the ending.",
+        ),
+        (
+            "Inside your PC",
+            "It's nice and warm in here. I said hi to the fan for you.",
+        ),
     ],
     notes: [
         [

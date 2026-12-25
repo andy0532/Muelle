@@ -43,6 +43,56 @@ pub static TEXT: Texts = Texts {
             "Çin Seddi",
             "Pilim bitene kadar yürüdüm. Set hâlâ bitmemişti.",
         ),
+        ("Venedik", "Ana caddeyi sordum. Suyu gösterdiler."),
+        (
+            "Santorini",
+            "Her yer beyaz ve mavi. Biri tema seçmiş, hiç değiştirmemiş.",
+        ),
+        (
+            "Amazon Ormanı",
+            "Bir papağan her dediğimi tekrarlıyor. Adını öğrendi bile.",
+        ),
+        (
+            "Afrika safarisi",
+            "Zürafa her fotoğrafta var. Yani dizleri.",
+        ),
+        ("New York", "Hiç uyumayan şehir. Ben uyuyorum, dokuzda."),
+        (
+            "Lale tarlaları",
+            "Hepsini saymak istedim. Üçüncüde şaşırdım.",
+        ),
+        (
+            "Karlı kulübe",
+            "Şömine, battaniye, sıcak çikolata. Az kalsın dönmüyordum.",
+        ),
+        ("Londra", "Kırmızı otobüs bekledim. Üçü birden geldi."),
+        (
+            "Tac Mahal",
+            "Yapımı 22 yıl sürmüş. Senin teslim tarihin bir gün bekler.",
+        ),
+        ("Petra", "Kayaya oyulmuş bir şehir. Burada Ctrl+Z yok."),
+        ("Rio de Janeiro", "Samba yapmayı öğrendim. Aşağı yukarı."),
+        ("Kyoto", "Bin kırmızı kapı saydım. Hiçbiri parola sormadı."),
+        ("Büyük Kanyon", "Adını bağırdım. Yankının da selamı var."),
+        (
+            "Kapadokya",
+            "Balona bindim. Yapılacaklar listen yukarıdan minicik.",
+        ),
+        ("Paskalya Adası", "Göz kırpmama yarışı yaptık. Kaybettim."),
+        ("Atlantis", "Buldum. Konumu paylaşmamamı rica ettiler."),
+        (
+            "Mars",
+            "Mesajlar buradan yirmi dakikada gidiyor. Erken yaz.",
+        ),
+        ("Şeker diyarı", "Sadece bir evin tadına baktım. Tamam, iki."),
+        (
+            "150 milyon yıl önce",
+            "Hepsi çok nazikti. Sonunu söylemedim.",
+        ),
+        (
+            "Bilgisayarının içi",
+            "Burası sıcacık. Fana senden selam söyledim.",
+        ),
     ],
     notes: [
         [

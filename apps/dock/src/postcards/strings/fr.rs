@@ -52,6 +52,80 @@ pub static TEXT: Texts = Texts {
             "Grande Muraille",
             "J'ai marché jusqu'à vider ma batterie. Le mur, lui, continuait.",
         ),
+        (
+            "Venise",
+            "J'ai demandé la rue principale. On m'a montré l'eau.",
+        ),
+        (
+            "Santorin",
+            "Tout est blanc et bleu. Enfin un thème respecté partout.",
+        ),
+        (
+            "Forêt amazonienne",
+            "Un ara répète tout ce que je dis. Il connaît déjà ton nom.",
+        ),
+        (
+            "Safari africain",
+            "La girafe est sur toutes les photos. Enfin, ses genoux.",
+        ),
+        (
+            "New York",
+            "La ville qui ne dort jamais. Moi si, à neuf heures.",
+        ),
+        (
+            "Champs de tulipes",
+            "J'ai voulu toutes les compter. À trois, j'avais perdu le compte.",
+        ),
+        (
+            "Chalet enneigé",
+            "Cheminée, plaid et chocolat chaud. J'ai failli rester.",
+        ),
+        (
+            "Londres",
+            "J'attendais un bus rouge. Il en est arrivé trois d'un coup.",
+        ),
+        (
+            "Taj Mahal",
+            "Il a fallu 22 ans. Ton échéance peut attendre un jour.",
+        ),
+        (
+            "Pétra",
+            "Une ville taillée dans la roche. Sans aucun Ctrl+Z.",
+        ),
+        ("Rio de Janeiro", "J'ai appris la samba. Plus ou moins."),
+        (
+            "Kyoto",
+            "J'ai compté mille portes rouges. Aucune ne voulait de mot de passe.",
+        ),
+        ("Grand Canyon", "J'ai crié ton nom. L'écho te salue aussi."),
+        (
+            "Cappadoce",
+            "J'ai pris une montgolfière. De là-haut, ta liste de tâches est minuscule.",
+        ),
+        (
+            "Île de Pâques",
+            "On a joué à qui cligne en premier. J'ai perdu.",
+        ),
+        (
+            "L'Atlantide",
+            "Je l'ai trouvée. On m'a prié de ne pas partager la position.",
+        ),
+        (
+            "Mars",
+            "Les messages mettent vingt minutes. Écris-moi en avance.",
+        ),
+        (
+            "Le pays des bonbons",
+            "J'ai goûté une seule maison. Bon, deux.",
+        ),
+        (
+            "Il y a 150 millions d'années",
+            "Tous adorables. Je n'ai pas raconté la fin.",
+        ),
+        (
+            "Dans ton PC",
+            "Il fait bien chaud ici. J'ai salué le ventilateur de ta part.",
+        ),
     ],
     notes: [
         [

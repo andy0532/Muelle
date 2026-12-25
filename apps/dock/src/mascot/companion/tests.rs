@@ -269,3 +269,21 @@ fn native_companions_greet_walk_visit_the_bar_and_release_their_windows() -> Res
     assert_eq!(unsafe { GetForegroundWindow() }, foreground);
     Ok(())
 }
+
+#[test]
+fn the_envelope_stays_inside_the_window_at_the_end_of_the_menu_bar() {
+    let over = mail_image(1.0, false).width as f32 - HELD_OVER;
+    for character in [
+        Character::Crab,
+        Character::Cat,
+        Character::Fox,
+        Character::Capybara,
+        Character::Mochi,
+        Character::Girl,
+        Character::Santa,
+    ] {
+        let (columns, rows) = cells(character);
+        let (_, room) = insets(character, (columns as f32, rows as f32));
+        assert!(room >= over, "{character:?}: {room} < {over}");
+    }
+}

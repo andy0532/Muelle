@@ -40,6 +40,71 @@ pub static TEXT: Texts = Texts {
             "Grande Muralha",
             "Andei até acabar a bateria. A muralha continuava.",
         ),
+        (
+            "Veneza",
+            "Perguntei pela rua principal. Apontaram para a água.",
+        ),
+        (
+            "Santorini",
+            "Tudo é branco e azul. Enfim alguém escolheu um tema e manteve.",
+        ),
+        (
+            "Floresta Amazônica",
+            "Uma arara repete tudo o que eu digo. Já sabe o seu nome.",
+        ),
+        (
+            "Safári africano",
+            "A girafa saiu em todas as fotos. Bom, os joelhos dela.",
+        ),
+        ("Nova York", "A cidade que nunca dorme. Eu durmo, às nove."),
+        (
+            "Campo de tulipas",
+            "Tentei contar todas. Perdi a conta na terceira.",
+        ),
+        (
+            "Cabana na neve",
+            "Lareira, manta e chocolate quente. Quase não voltei.",
+        ),
+        (
+            "Londres",
+            "Esperei um ônibus vermelho. Chegaram três de uma vez.",
+        ),
+        ("Taj Mahal", "Levou 22 anos. Seu prazo pode esperar um dia."),
+        (
+            "Petra",
+            "Uma cidade esculpida na rocha. Aqui não tem Ctrl+Z.",
+        ),
+        ("Rio de Janeiro", "Aprendi a sambar. Mais ou menos."),
+        (
+            "Quioto",
+            "Contei mil portais vermelhos. Nenhum pediu senha.",
+        ),
+        (
+            "Grand Canyon",
+            "Gritei seu nome. O eco também mandou um oi.",
+        ),
+        (
+            "Capadócia",
+            "Subi de balão. Lá de cima sua lista de tarefas é pequenina.",
+        ),
+        ("Ilha de Páscoa", "Brincamos de quem pisca primeiro. Perdi."),
+        (
+            "Atlântida",
+            "Encontrei. Pediram para eu não compartilhar a localização.",
+        ),
+        (
+            "Marte",
+            "As mensagens levam vinte minutos. Escreva com antecedência.",
+        ),
+        ("Terra dos doces", "Só provei uma casa. Tá bom, duas."),
+        (
+            "Há 150 milhões de anos",
+            "Todos muito gentis. Não contei o final.",
+        ),
+        (
+            "Dentro do seu PC",
+            "Aqui é quentinho. Mandei um oi seu para o ventilador.",
+        ),
     ],
     notes: [
         [

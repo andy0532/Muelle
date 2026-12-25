@@ -40,6 +40,77 @@ pub static TEXT: Texts = Texts {
             "La Gran Muralla",
             "Caminé hasta quedarme sin batería. La muralla seguía.",
         ),
+        (
+            "Venecia",
+            "Pregunté por la calle principal. Me señalaron el agua.",
+        ),
+        (
+            "Santorini",
+            "Todo es blanco y azul. Por fin alguien eligió un tema y lo respetó.",
+        ),
+        (
+            "Selva amazónica",
+            "Un guacamayo repite todo lo que digo. Ya sabe tu nombre.",
+        ),
+        (
+            "Safari africano",
+            "La jirafa salió en todas las fotos. Bueno, sus rodillas.",
+        ),
+        (
+            "Nueva York",
+            "La ciudad que nunca duerme. Yo sí: a las nueve.",
+        ),
+        (
+            "Campo de tulipanes",
+            "Quise contarlos todos. Perdí la cuenta en el tercero.",
+        ),
+        (
+            "Cabaña nevada",
+            "Chimenea, manta y chocolate. Casi no vuelvo.",
+        ),
+        ("Londres", "Esperé un autobús rojo. Llegaron tres a la vez."),
+        (
+            "Taj Mahal",
+            "Tardaron 22 años. Tu entrega puede esperar un día.",
+        ),
+        (
+            "Petra",
+            "Una ciudad tallada en la roca. Aquí no hay Ctrl+Z.",
+        ),
+        ("Río de Janeiro", "Aprendí a bailar samba. Más o menos."),
+        (
+            "Kioto",
+            "Conté mil puertas rojas. Ninguna pedía contraseña.",
+        ),
+        (
+            "Gran Cañón",
+            "Grité tu nombre. El eco también te manda saludos.",
+        ),
+        (
+            "Capadocia",
+            "Subí en globo. Desde arriba tu lista de tareas se ve pequeña.",
+        ),
+        (
+            "Isla de Pascua",
+            "Jugamos a ver quién parpadea primero. Perdí.",
+        ),
+        (
+            "La Atlántida",
+            "La encontré. Me pidieron que no compartiera la ubicación.",
+        ),
+        (
+            "Marte",
+            "El mensaje tarda veinte minutos. Escríbeme con tiempo.",
+        ),
+        ("El mundo de los dulces", "Solo probé una casa. Bueno, dos."),
+        (
+            "Hace 150 millones de años",
+            "Muy amables todos. No les conté el final.",
+        ),
+        (
+            "Dentro de tu PC",
+            "Aquí hace calorcito. Saludé al ventilador de tu parte.",
+        ),
     ],
     notes: [
         [

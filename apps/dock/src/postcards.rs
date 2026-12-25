@@ -9,6 +9,8 @@ use muelle_config::MascotCharacter;
 use muelle_shell::icons::IconImage;
 use serde::{Deserialize, Serialize};
 
+pub mod album;
+pub mod sheet;
 pub mod strings;
 pub mod window;
 
@@ -54,6 +56,26 @@ scenes! {
     Christmas "christmas",
     NewYear "new-year",
     GreatWall "great-wall",
+    Venice "venice",
+    Santorini "santorini",
+    Amazon "amazon",
+    Safari "safari",
+    NewYork "new-york",
+    Tulips "tulips",
+    SnowyCabin "snowy-cabin",
+    London "london",
+    TajMahal "taj-mahal",
+    Petra "petra",
+    Rio "rio",
+    Kyoto "kyoto",
+    GrandCanyon "grand-canyon",
+    Cappadocia "cappadocia",
+    EasterIsland "easter-island",
+    Atlantis "atlantis",
+    Mars "mars",
+    CandyLand "candy-land",
+    Dinosaurs "dinosaurs",
+    InsidePc "inside-pc",
 }
 
 const COMMON: &[Scene] = &[
@@ -66,8 +88,32 @@ const COMMON: &[Scene] = &[
     Scene::HotSpring,
     Scene::Paris,
     Scene::GreatWall,
+    Scene::Venice,
+    Scene::Santorini,
+    Scene::Amazon,
+    Scene::Safari,
+    Scene::NewYork,
+    Scene::Tulips,
+    Scene::SnowyCabin,
+    Scene::London,
+    Scene::TajMahal,
+    Scene::Petra,
+    Scene::Rio,
+    Scene::Kyoto,
+    Scene::GrandCanyon,
+    Scene::Cappadocia,
+    Scene::EasterIsland,
 ];
-const RARE: &[Scene] = &[Scene::Moon, Scene::UnderTheSea, Scene::RecycleBin];
+const RARE: &[Scene] = &[
+    Scene::Moon,
+    Scene::UnderTheSea,
+    Scene::RecycleBin,
+    Scene::Atlantis,
+    Scene::Mars,
+    Scene::CandyLand,
+    Scene::Dinosaurs,
+    Scene::InsidePc,
+];
 /// One day in this many brings a rare card.
 const RARE_EVERY: u64 = 7;
 
@@ -86,6 +132,8 @@ fn decode(png: &[u8]) -> Result<IconImage> {
 pub struct Card {
     pub scene: Scene,
     note: usize,
+    /// The day it came: year, month and day.
+    pub date: (i32, u32, u32),
 }
 
 impl Card {
@@ -100,12 +148,13 @@ impl Card {
 }
 
 /// `%LOCALAPPDATA%\Muelle\postcards.json`: the day the last card was opened,
-/// and how many times each has come.
+/// how many times each has come, and the last day it did.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Mailbox {
     opened: Option<String>,
     received: BTreeMap<String, u32>,
+    days: BTreeMap<String, String>,
 }
 
 impl Mailbox {
@@ -137,7 +186,6 @@ impl Mailbox {
     /// that have come the fewest times, so none repeats before the rest.
     pub fn card(&self, today: &str) -> Card {
         let draw = scramble(today);
-        let note = (draw >> 8) as usize;
         let scene = match today.get(5..) {
             Some("12-24" | "12-25") => Scene::Christmas,
             Some("12-31" | "01-01") => Scene::NewYear,
@@ -154,7 +202,12 @@ impl Mailbox {
                 left().nth(at).copied().unwrap_or(Scene::MachuPicchu)
             }
         };
-        Card { scene, note }
+        card_of(scene, today)
+    }
+
+    /// The card of `scene`, as it came the last time.
+    pub fn received(&self, scene: Scene) -> Option<Card> {
+        Some(card_of(scene, self.days.get(scene.name())?))
     }
 
     /// Notes that the card of `today` was opened.
@@ -164,6 +217,19 @@ impl Mailbox {
             .received
             .entry(card.scene.name().to_owned())
             .or_default() += 1;
+        let day = today.to_owned();
+        self.days.insert(card.scene.name().to_owned(), day);
+    }
+}
+
+/// The card that brings `scene` on `day` (`YYYY-MM-DD`).
+fn card_of(scene: Scene, day: &str) -> Card {
+    let mut parts = day.split('-').map(|part| part.parse::<u32>().ok());
+    let mut part = || parts.next().flatten().unwrap_or(1);
+    Card {
+        scene,
+        note: (scramble(day) >> 8) as usize,
+        date: (part() as i32, part(), part()),
     }
 }
 
@@ -241,6 +307,12 @@ mod tests {
         let mut mailbox = Mailbox::default();
         let card = mailbox.card("2027-03-04");
         mailbox.open("2027-03-04", card);
+        assert_eq!(card.date, (2027, 3, 4));
+        // The album has it as it came, and only it.
+        for &scene in Scene::ALL {
+            let kept = (scene == card.scene).then_some(card);
+            assert_eq!(mailbox.received(scene), kept);
+        }
         let text = serde_json::to_string(&mailbox)?;
         assert_eq!(serde_json::from_str::<Mailbox>(&text)?, mailbox);
         let newer: Mailbox = serde_json::from_str(r#"{"opened":"2027-03-04","album":[]}"#)?;

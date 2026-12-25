@@ -8,7 +8,10 @@ use windows::Win32::{
 };
 
 use super::*;
-use crate::postcards::{Mailbox, Scene};
+use crate::{
+    mascot::companion::Toward,
+    postcards::{Mailbox, Scene, album::Album, sheet::place},
+};
 
 const SCREEN: RECT = RECT {
     left: 0,
@@ -52,6 +55,7 @@ fn the_opening_ends_when_the_card_takes_clicks() {
 fn korean_words_are_held_together_and_nothing_else_changes() {
     assert_eq!(whole_words("세 개.").replace('\u{2060}', "|"), "세 개|.");
     assert_eq!(whole_words("Wi-Fi가").replace('\u{2060}', "|"), "Wi-Fi|가");
+    assert_eq!(whole_words("Ctrl+Z").replace('\u{2060}', "|"), "Ctrl|+Z");
     assert_eq!(whole_words("크리스").matches('\u{2060}').count(), 2);
     for text in ["Machu Picchu", "你的回收站", "جبل فوجي"] {
         assert_eq!(whole_words(text), text);
@@ -125,20 +129,42 @@ fn native_postcards_open_turn_and_release_their_windows() -> Result<()> {
         );
         if motion {
             // Still opening: a click is not lost on the card's place.
-            assert!(!shown.handle(&gfx, middle)? && !shown.turned);
+            assert!(shown.handle(&gfx, middle)? == Next::Stay && !shown.turned);
             pump(Duration::from_millis(READY + 50));
         }
         pump(hold.unwrap_or(Duration::from_millis(30)));
-        assert!(!shown.handle(&gfx, Event::Turn)? && shown.turned);
+        assert!(shown.handle(&gfx, Event::Turn)? == Next::Stay && shown.turned);
         // Turned already: the timer does not turn it back.
-        assert!(!shown.handle(&gfx, Event::Turn)? && shown.turned);
+        assert!(shown.handle(&gfx, Event::Turn)? == Next::Stay && shown.turned);
         pump(hold.unwrap_or(Duration::from_millis(30)));
-        assert!(!shown.handle(&gfx, middle)? && !shown.turned);
-        assert!(shown.handle(&gfx, Event::Click(1.0, 1.0))?);
-        assert!(shown.handle(&gfx, Event::Close)?);
+        assert!(shown.handle(&gfx, middle)? == Next::Stay && !shown.turned);
+        assert_eq!(shown.handle(&gfx, Event::Click(1.0, 1.0))?, Next::Close);
+        assert_eq!(shown.handle(&gfx, Event::Close)?, Next::Close);
         drop(shown);
         // SAFETY: Only asks whether the handle still names a window.
         assert!(!unsafe { IsWindow(Some(hwnd)) }.as_bool());
     }
+    // The album, with some cards still to come.
+    let mut mailbox = Mailbox::default();
+    for day in 1..=9 {
+        let day = format!("2027-05-{day:02}");
+        let card = mailbox.card(&day);
+        mailbox.open(&day, card);
+    }
+    let mut album = Album::open(&gfx, &mailbox, None, from, screen, 1.0)?;
+    let hwnd = album.hwnd();
+    pump(hold.unwrap_or(Duration::from_millis(30)));
+    assert_eq!(album.handle(&gfx, Event::Page(1))?, Next::Stay);
+    pump(hold.unwrap_or(Duration::from_millis(30)));
+    assert_eq!(album.handle(&gfx, Event::Page(-5))?, Next::Stay);
+    // The first slot: opens only if that card has come.
+    let first = mailbox
+        .received(Scene::ALL[0])
+        .map_or(Next::Stay, |card| Next::Show(card.scene));
+    assert_eq!(album.handle(&gfx, Event::Click(30.0, 60.0))?, first);
+    assert_eq!(album.handle(&gfx, Event::Close)?, Next::Close);
+    drop(album);
+    // SAFETY: Only asks whether the handle still names a window.
+    assert!(!unsafe { IsWindow(Some(hwnd)) }.as_bool());
     Ok(())
 }

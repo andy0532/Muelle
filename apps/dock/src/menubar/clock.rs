@@ -60,19 +60,28 @@ pub(super) fn long_date() -> String {
     local_date_text(system::user_locale().as_deref(), LONG_TEMPLATE).unwrap_or_default()
 }
 
-/// Day and month, abbreviated, as on a postmark.
-pub(crate) fn short_date() -> String {
-    local_date_text(system::user_locale().as_deref(), SHORT_TEMPLATE).unwrap_or_default()
+/// The day and month of a date, abbreviated, as on a postmark.
+pub(crate) fn short_date(date: (i32, u32, u32)) -> String {
+    date_text(system::user_locale().as_deref(), SHORT_TEMPLATE, date).unwrap_or_default()
 }
 
 fn local_date_text(locale: Option<&str>, template: &'static str) -> Option<String> {
     // SAFETY: `GetLocalTime` returns the current local system time by value.
     let now = unsafe { GetLocalTime() };
-    let stamp = civil_date_to_winrt(
+    let today = (
         i32::from(now.wYear),
         u32::from(now.wMonth),
         u32::from(now.wDay),
-    )?;
+    );
+    date_text(locale, template, today)
+}
+
+fn date_text(
+    locale: Option<&str>,
+    template: &'static str,
+    (year, month, day): (i32, u32, u32),
+) -> Option<String> {
+    let stamp = civil_date_to_winrt(year, month, day)?;
     DATE_FORMATTER.with(|slot| {
         let mut guard = slot.borrow_mut();
         let needs_rebuild = match guard.as_ref() {

@@ -49,6 +49,7 @@ copia la sección de la versión que se publica a la release de GitHub.
   envelope on the Dock and in the menu bar until you click it: the envelope
   opens, and the card shows where it has been and turns over to its message.
   There are special ones for Christmas and New Year, and a few rare places.
+  A right click on the mascot opens the album with those you have received.
 
 ### Español
 
@@ -95,7 +96,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Una vez al día la mascota vuelve de viaje con una postal. Lleva el sobre en
   el Dock y en la barra superior hasta que haces clic en ella: el sobre se
   abre, y la postal enseña dónde ha estado y se gira para mostrar su mensaje.
-  Hay especiales de Navidad y Año Nuevo, y algunos lugares raros.
+  Hay especiales de Navidad y Año Nuevo, y algunos lugares raros. Un clic
+  derecho en la mascota abre el álbum con las que has recibido.
 
 ## [0.1.50]
 

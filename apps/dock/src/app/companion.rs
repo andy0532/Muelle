@@ -364,11 +364,19 @@ impl App {
         let Some(view) = &mut self.companion.view else {
             return;
         };
-        if poke == Poke::Click
-            && let Some(spot) = view.hands_over()
-        {
+        let opens = match poke {
+            Poke::Click => view.hands_over(),
+            Poke::Album => view.stands_at(),
+            Poke::Hover => None,
+        };
+        if let Some(spot) = opens {
             let scale = view.scale();
-            if let Err(error) = self.open_postcard(spot, scale) {
+            let opened = if poke == Poke::Album {
+                self.open_postcard_album(spot, scale)
+            } else {
+                self.open_postcard(spot, scale)
+            };
+            if let Err(error) = opened {
                 crate::recovery::graphics_error(&error);
                 muelle_shell::log::line(&format!("abrir la postal: {error:#}"));
             }
