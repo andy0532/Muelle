@@ -507,8 +507,8 @@ pub fn run() -> Result<()> {
         MOVESIZE_HOOK.store(movesize_hook.0 as isize, Ordering::Relaxed);
         // The hidden-icons flyout as soon as Windows creates or shows it,
         // before it draws at the bottom of the screen (see
-        // `launcher::follow_hidden_icons`). The range includes
-        // EVENT_OBJECT_DESTROY, which `on_win_event` ignores. The range
+        // `launcher::follow_hidden_icons`), and EVENT_OBJECT_DESTROY, for
+        // the apps that quit from the notification area. The range
         // runs to EVENT_OBJECT_NAMECHANGE: Explorer reuses its tooltip
         // window across hovers, changing its text (and place) without a
         // fresh SHOW (issue #258).

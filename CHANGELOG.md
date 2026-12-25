@@ -62,6 +62,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   installed by a launcher (#306).
 - For the holidays, the Dock wears a Santa hat. Beside it snow falls, and there
   is frost and cold mist on the glass.
+- An app that stays in the notification area when its window is closed, such as
+  WeChat, Discord or Steam, keeps its icon and its dot in the Dock until it
+  quits. A click on it brings its window back through the app's own shortcut,
+  so WeChat no longer asks to sign in again. Thanks to @andy0532 (#328).
 
 ### Español
 
@@ -122,6 +126,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   juego instalado por un lanzador (#306).
 - Por las fiestas, el Dock lleva un gorro de Papá Noel. A su lado cae nieve, y
   el cristal tiene escarcha y vaho frío.
+- Una app que se queda en la bandeja al cerrar su ventana, como WeChat, Discord
+  o Steam, conserva su icono y su punto en el Dock hasta que termina. Al hacer
+  clic, su ventana vuelve mediante el acceso directo de la propia app, y WeChat
+  ya no pide iniciar sesión otra vez. Gracias a @andy0532 (#328).
 
 ## [0.1.50]
 

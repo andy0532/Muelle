@@ -30,9 +30,8 @@ use windows::{
                 GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
                 IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE, SM_CXPADDEDBORDER,
                 SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_SYSCOMMAND,
-                WPF_RESTORETOMAXIMIZED, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_THICKFRAME,
+                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_SYSCOMMAND, WPF_RESTORETOMAXIMIZED,
+                WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_THICKFRAME,
             },
         },
     },
@@ -45,6 +44,9 @@ const FRAME_HOST_CLASS: &str = "ApplicationFrameWindow";
 const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
 
 mod fullscreen;
+mod hidden;
+
+pub use hidden::has_hidden_main_window;
 
 pub use fullscreen::{
     display_is_fullscreen, foreground_is_fullscreen, foreground_is_lock_screen, is_launcher,
@@ -79,6 +81,10 @@ pub struct WindowTracker {
     /// Native dialogs owned by disposable child copies of our own executable
     /// (such as `--shell-worker` for emptying the Recycle Bin, issue #170).
     ignored_helpers: HashSet<isize>,
+    /// Windows that were on screen and that their app hid without closing
+    /// them, as WeChat, Discord or Steam do when they go to the notification
+    /// area. They keep their entry in `app_ids`.
+    hidden: HashSet<isize>,
 }
 
 impl WindowTracker {
@@ -159,15 +165,47 @@ impl WindowTracker {
             })
             .collect();
 
+        self.hidden = self
+            .app_ids
+            .iter()
+            .filter(|(hwnd, id)| {
+                windows.iter().all(|window| window.hwnd != **hwnd)
+                    && hidden::keeps_app_open(id)
+                    && hidden::is_hidden(HWND(**hwnd as *mut _))
+            })
+            .map(|(hwnd, _)| *hwnd)
+            .collect();
         // Remove closed windows because Windows reuses their handles.
-        self.app_ids
-            .retain(|hwnd, _| windows.iter().any(|window| window.hwnd == *hwnd));
+        let hidden = &self.hidden;
+        self.app_ids.retain(|hwnd, _| {
+            hidden.contains(hwnd) || windows.iter().any(|window| window.hwnd == *hwnd)
+        });
         self.ignored_helpers.retain(|hwnd| {
             candidates
                 .iter()
                 .any(|candidate| candidate.0 as isize == *hwnd)
         });
         windows
+    }
+
+    /// Apps with a window hidden since it was last seen on screen, as of the
+    /// last `list`: still open, in the notification area.
+    #[must_use]
+    pub fn hidden_apps(&self) -> Vec<String> {
+        let mut apps: Vec<String> = self
+            .hidden
+            .iter()
+            .filter_map(|hwnd| self.app_ids.get(hwnd).cloned())
+            .collect();
+        apps.sort_unstable();
+        apps.dedup();
+        apps
+    }
+
+    /// Whether `hwnd` is one of the windows behind `hidden_apps`.
+    #[must_use]
+    pub fn is_hidden_window(&self, hwnd: isize) -> bool {
+        self.hidden.contains(&hwnd)
     }
 }
 
@@ -296,104 +334,6 @@ pub fn is_running(app_id: &str) -> bool {
         let _ = CloseHandle(snapshot);
         found
     }
-}
-
-/// Whether `hwnd` looks like an app's own main window while being hidden:
-/// titled, caption-bearing, unowned and not a tool, tray or message window.
-///
-/// Apps that keep running in the notification area (such as WeChat after its
-/// window is closed) hide their main window instead of destroying it. Such a
-/// window is not an app window for [`is_app_window`], but it is what a click on
-/// the app's Dock icon should bring back instead of starting a second copy.
-fn is_hidden_app_window(hwnd: HWND) -> bool {
-    // SAFETY: Read-only queries on a live top-level handle.
-    unsafe {
-        if IsWindowVisible(hwnd).as_bool()
-            || IsIconic(hwnd).as_bool()
-            || GetWindowTextLengthW(hwnd) == 0
-        {
-            return false;
-        }
-        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-        if style & WS_CAPTION.0 != WS_CAPTION.0 {
-            return false;
-        }
-        let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if ex_style & WS_EX_TOOLWINDOW.0 != 0 || ex_style & WS_EX_NOACTIVATE.0 != 0 {
-            return false;
-        }
-        if GetWindow(hwnd, GW_OWNER).is_ok_and(|owner| !owner.is_invalid()) {
-            return false;
-        }
-        let class = class_name(hwnd).to_ascii_lowercase();
-        class != "ime"
-            && class != "msctfime ui"
-            && !(class.contains("messagewindow")
-                || class.contains("tray")
-                || class.contains("hook")
-                || class.contains("notify"))
-    }
-}
-
-/// Hidden main windows of the program `app_id` (see [`normalize_id`]), in
-/// enumeration order. Empty when the app has no hidden top-level window, as
-/// for apps that live only in the notification area (Rainmeter and the like).
-#[must_use]
-pub fn hidden_app_windows(app_id: &str) -> Vec<isize> {
-    if !is_program(app_id) {
-        return Vec::new();
-    }
-    unsafe extern "system" fn collect(hwnd: HWND, list: LPARAM) -> BOOL {
-        // SAFETY: `list` points to the Vec passed below, alive for the whole call.
-        unsafe { (*(list.0 as *mut Vec<HWND>)).push(hwnd) };
-        true.into()
-    }
-    let mut all: Vec<HWND> = Vec::new();
-    // SAFETY: The Vec pointer stays valid until EnumWindows returns.
-    unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&raw mut all as isize));
-    }
-    let own_process = unsafe { GetCurrentProcessId() };
-    let own = own_executable();
-    let mut found = Vec::new();
-    for hwnd in all {
-        if !is_hidden_app_window(hwnd) {
-            continue;
-        }
-        let mut pid = 0u32;
-        // SAFETY: Writes the process id of a live window.
-        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-        if pid == own_process {
-            continue;
-        }
-        let Some(image) = process_image(pid) else {
-            continue;
-        };
-        if is_own_executable(&image, own) {
-            continue;
-        }
-        if normalize_id(&image) == app_id {
-            found.push(hwnd.0 as isize);
-        }
-    }
-    found
-}
-
-/// Arguments that ask a program whose main window is hidden in the
-/// notification area to bring that window back, as its own taskbar or Start
-/// menu shortcut does. `None` when the program is not known to need any.
-///
-/// Showing the hidden window from outside with `ShowWindow` is not enough:
-/// the program keeps believing it is hidden (WeChat paints a blank window and
-/// ignores the close button), so the program itself has to be asked.
-#[must_use]
-pub fn tray_reopen_arguments(app_id: &str) -> Option<&'static str> {
-    let name = std::path::Path::new(app_id).file_name()?.to_str()?;
-    // WeChat 4.x (Weixin.exe) handles a plain launch, and `--scene=desktop`
-    // (its desktop shortcut), as a new instance when its window is hidden to
-    // the tray. The scenes of its taskbar and Start menu shortcuts restore the
-    // running instance's window instead. Verified on Weixin 4.2.1.
-    name.eq_ignore_ascii_case("weixin.exe").then_some("--scene=taskbarpins")
 }
 
 /// The executable a process runs, if it can be queried.

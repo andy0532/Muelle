@@ -62,11 +62,6 @@ pub enum Action {
     Open {
         id: String,
     },
-    /// Brings back an app that is still running with its main window hidden
-    /// in the notification area, instead of starting a second copy.
-    Reopen {
-        id: String,
-    },
     OpenAsAdmin {
         id: String,
     },
@@ -100,7 +95,6 @@ impl Action {
     fn launch_timeout_ms(&self) -> Option<u32> {
         match self {
             Self::Open { .. }
-            | Self::Reopen { .. }
             | Self::Settings { .. }
             | Self::OpenWith { .. }
             | Self::Reveal { .. }
@@ -147,10 +141,14 @@ impl Action {
                 }
             }
             // Through its shortcut when it has one with arguments (issue #8).
+            // One open in the notification area is asked for its window.
             Self::Open { id } => {
-                launcher::open(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?
+                let reopen = muelle_shell::tracker::has_hidden_main_window(&id)
+                    .then(|| muelle_shell::pins::reopen_target(&id))
+                    .flatten();
+                let target = reopen.or_else(|| muelle_shell::pins::launch_target(&id));
+                launcher::open(&target.unwrap_or(id))?;
             }
-            Self::Reopen { id } => launcher::reopen(&id)?,
             Self::OpenAsAdmin { id } => {
                 launcher::open_as_admin(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?;
             }
@@ -232,17 +230,8 @@ struct Workers {
 
 impl Workers {
     fn new() -> Result<Self> {
-        let execute = |action: Action| {
-            // Waking the hidden window of an app living in the notification
-            // area is a single ShellExecute, already off the UI thread: it
-            // needs no disposable helper process, and some security suites
-            // refuse to let the dock start another copy of its own program.
-            let outcome = if matches!(&action, Action::Reopen { .. }) {
-                run_in_worker_thread(action)
-            } else {
-                start_helper(action)
-            };
-            if let Err(error) = outcome {
+        let execute = |action| {
+            if let Err(error) = start_helper(action) {
                 eprintln!("muelle: operación del shell: {error:#}");
             }
         };
@@ -252,22 +241,6 @@ impl Workers {
             files: Queue::new(1, 4, execute)?,
         })
     }
-}
-
-/// Runs a shell action on this worker thread, on an STA of its own like the
-/// one the helper process would provide. A thread already in another
-/// apartment (the dock keeps an MTA alive) is used as it is.
-fn run_in_worker_thread(action: Action) -> Result<()> {
-    // SAFETY: Balanced below when it succeeded; a failed call needs no balance.
-    let initialized = unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
-    };
-    let outcome = action.run();
-    if initialized {
-        // SAFETY: Matches the successful initialization above.
-        unsafe { CoUninitialize() };
-    }
-    outcome
 }
 
 pub fn dispatch(action: Action) -> Result<()> {

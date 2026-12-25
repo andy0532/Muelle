@@ -43,10 +43,14 @@ fn record_created_window(pending: &mut Vec<isize>, hwnd: isize) {
 }
 
 /// Ends launching bounces at the current hop's landing once their app has a
-/// visible window in the roster.
-fn finish_launching_bounces(bounces: &mut HashMap<String, Bounce>, roster: &Roster, now: Instant) {
+/// window on screen: one in the notification area is running without any.
+fn finish_launching_bounces(
+    bounces: &mut HashMap<String, Bounce>,
+    windows: &[TrackedWindow],
+    now: Instant,
+) {
     for (id, bounce) in bounces {
-        if bounce.launching && roster.is_running(id) {
+        if bounce.launching && windows.iter().any(|window| window.app_id == *id) {
             let elapsed = now.duration_since(bounce.start).as_secs_f32();
             let landing = bounce::end_of_hop(elapsed);
             bounce.until = Some(bounce.until.map_or(landing, |limit| limit.min(landing)));
@@ -998,32 +1002,15 @@ impl App {
         let pin_explorer = self.config.pin_explorer;
         let icons = &self.icons;
         let names = &self.names;
-        // Apps whose process is alive but that only keep hidden windows (an
-        // app closed to the notification area, like WeChat) still count as
-        // running, so their Dock icon stays there with its dot. An app
-        // bouncing open is left out, so its bounce ends when a window actually
-        // shows up. A pinned app stays while its process lives; an open app
-        // that is not pinned only stays while its hidden main window exists.
-        let silent_apps: Vec<String> = self
-            .roster
-            .apps()
-            .into_iter()
-            .map(|app| app.id)
-            .filter(|id| {
-                tracker::is_program(id)
-                    && !self.windows.iter().any(|window| &window.app_id == id)
-                    && !self.bounces.get(id).is_some_and(|bounce| bounce.launching)
-                    && tracker::is_running(id)
-                    && (self.roster.is_pinned(id)
-                        || !tracker::hidden_app_windows(id).is_empty())
-            })
-            .collect();
+        // An app that only hid its window is still open: it keeps its icon
+        // and its dot.
+        let hidden = self.tracker.hidden_apps();
         let mut changed = refined
             | self.roster.sync_with_recent(
                 self.windows
                     .iter()
                     .map(|window| window.app_id.as_str())
-                    .chain(silent_apps.iter().map(String::as_str)),
+                    .chain(hidden.iter().map(String::as_str)),
                 |closed_id| {
                     if !pin_explorer && closed_id == explorer {
                         return false;
@@ -1051,7 +1038,7 @@ impl App {
         }
 
         // The launching app has opened a window, so finish its current bounce.
-        finish_launching_bounces(&mut self.bounces, &self.roster, now);
+        finish_launching_bounces(&mut self.bounces, &self.windows, now);
 
         let minimized_before = self.minimized.clone();
         let now_minimized: Vec<isize> = self
@@ -1438,11 +1425,8 @@ mod external_launch_tests {
         let tray = "c:\\apps\\tray.exe";
         let attention = "c:\\apps\\discord.exe";
         let cold = "c:\\apps\\chrome.exe";
-        let mut roster = Roster::new(
-            vec![explorer.into(), tray.into(), attention.into(), cold.into()],
-            Vec::new(),
-        );
-        roster.sync([explorer, attention, cold]);
+        // The one in the notification area has no window on screen.
+        let windows = [win(1, explorer), win(2, attention), win(3, cold)];
 
         let mut bounces = HashMap::from([
             // Already-running process (e.g. explorer.exe) with pre-set 2-hop cap
@@ -1484,7 +1468,7 @@ mod external_launch_tests {
             ),
         ]);
 
-        finish_launching_bounces(&mut bounces, &roster, opened_at);
+        finish_launching_bounces(&mut bounces, &windows, opened_at);
 
         assert_eq!(bounces[explorer].until, Some(bounce::HOP_SECONDS));
         assert_eq!(bounces[tray].until, Some(2.0 * bounce::HOP_SECONDS));

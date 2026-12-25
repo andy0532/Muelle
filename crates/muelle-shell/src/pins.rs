@@ -578,6 +578,49 @@ pub fn launch_target(id: &str) -> Option<String> {
         .map(|link| link.to_string_lossy().into_owned())
 }
 
+/// The shortcut that asks `id`, open in the notification area, for its window
+/// back. A plain launch makes some apps start a second copy, such as WeChat,
+/// whose own shortcuts say with an argument where they are opened from.
+///
+/// The taskbar's shortcut goes first, then the Start menu's: only if all those
+/// of the program agree on the arguments, so none of them (a safe mode, an
+/// uninstaller) is opened by mistake.
+///
+/// Requires COM to be initialized on the calling thread.
+#[must_use]
+pub fn reopen_target(id: &str) -> Option<String> {
+    let shortcuts = |roots: [Option<PathBuf>; 2], depth: usize| {
+        let mut links = Vec::new();
+        for root in roots.into_iter().flatten() {
+            collect_links_in_dir(&root, depth, &mut Vec::new(), &mut links);
+        }
+        links
+            .into_iter()
+            .filter_map(|link| {
+                let (target, arguments) = read_link(&link)?;
+                (normalize_id(&target?) == id)
+                    .then(|| (link.to_string_lossy().into_owned(), arguments))
+            })
+            .collect::<Vec<_>>()
+    };
+    agreed_shortcut(shortcuts([taskbar_folder(), None], 0)).or_else(|| {
+        agreed_shortcut(shortcuts(
+            [user_start_menu_programs(), common_start_menu_programs()],
+            1,
+        ))
+    })
+}
+
+/// The first of a program's `(shortcut, arguments)` when all carry the same
+/// arguments, and there are any.
+fn agreed_shortcut(shortcuts: Vec<(String, String)>) -> Option<String> {
+    let (_, arguments) = shortcuts.first()?;
+    if arguments.is_empty() || shortcuts.iter().any(|(_, other)| other != arguments) {
+        return None;
+    }
+    shortcuts.into_iter().next().map(|(link, _)| link)
+}
+
 /// Any shortcut, kept by Muelle or pinned to the Windows taskbar, that opens
 /// the program `id`, with or without arguments. It carries the identity
 /// Windows gives the program's jump list (`AppUserModelID`).
@@ -1050,6 +1093,29 @@ mod firefox_web_app_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_is_asked_for_its_window_only_through_shortcuts_that_agree() {
+        let links = |all: &[(&str, &str)]| {
+            agreed_shortcut(
+                all.iter()
+                    .map(|&(link, arguments)| (link.to_owned(), arguments.to_owned()))
+                    .collect(),
+            )
+        };
+        assert_eq!(links(&[]), None);
+        // Nothing to add to a plain launch.
+        assert_eq!(links(&[("a.lnk", "")]), None);
+        assert_eq!(
+            links(&[("a.lnk", "--scene=1"), ("b.lnk", "--scene=1")]).as_deref(),
+            Some("a.lnk")
+        );
+        assert_eq!(
+            links(&[("a.lnk", "--scene=1"), ("b.lnk", "/uninstall")]),
+            None
+        );
+        assert_eq!(links(&[("a.lnk", "--safe"), ("b.lnk", "")]), None);
+    }
 
     #[test]
     fn package_family_is_read_only_from_store_app_ids() {
