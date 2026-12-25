@@ -424,13 +424,9 @@ impl App {
             // new copy, which for WeChat opens a second login window. Showing
             // the hidden window from outside would leave it blank, so the
             // program is launched the way its own taskbar shortcut does.
-            let running = tracker::is_running(&id);
-            let arguments = tracker::tray_reopen_arguments(&id);
-            let hidden = tracker::hidden_main_windows(&id);
-            let reopen = running && arguments.is_some() && !hidden.is_empty();
-            muelle_shell::log::line(&format!(
-                "clic app sin ventanas: {id} en_marcha={running} argumentos={arguments:?} ocultas={hidden:?} reabrir={reopen}"
-            ));
+            let reopen = tracker::is_running(&id)
+                && tracker::tray_reopen_arguments(&id).is_some()
+                && !tracker::hidden_main_windows(&id).is_empty();
             self.start_bounce(id.clone(), None);
             Some(if reopen {
                 Outside::Reopen(id)
