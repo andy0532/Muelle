@@ -249,9 +249,7 @@ impl PreparedEndTask {
                 // under another account: refuse the whole action.
                 let raw = unsafe {
                     OpenProcess(
-                        PROCESS_QUERY_LIMITED_INFORMATION
-                            | PROCESS_TERMINATE
-                            | PROCESS_SYNCHRONIZE,
+                        PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE,
                         false,
                         pid,
                     )
