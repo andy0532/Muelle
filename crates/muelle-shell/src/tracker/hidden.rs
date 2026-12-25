@@ -121,7 +121,8 @@ pub fn tray_reopen_arguments(app_id: &str) -> Option<&'static str> {
     // (its desktop shortcut), as a new instance when its window is hidden to
     // the tray. The scenes of its taskbar and Start menu shortcuts restore the
     // running instance's window instead. Verified on Weixin 4.2.1.
-    name.eq_ignore_ascii_case("weixin.exe").then_some("--scene=taskbarpins")
+    name.eq_ignore_ascii_case("weixin.exe")
+        .then_some("--scene=taskbarpins")
 }
 
 #[cfg(test)]
