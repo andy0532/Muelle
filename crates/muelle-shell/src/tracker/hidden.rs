@@ -107,6 +107,23 @@ pub fn has_hidden_main_window(app_id: &str) -> bool {
     !search_hidden_main_windows(app_id, true).is_empty()
 }
 
+/// Arguments that ask a program whose main window is hidden in the
+/// notification area to bring that window back, as its own taskbar or Start
+/// menu shortcut does. `None` when the program is not known to need any.
+///
+/// Showing the hidden window from outside with `ShowWindow` is not enough:
+/// the program keeps believing it is hidden (WeChat paints a blank window and
+/// ignores the close button), so the program itself has to be asked.
+#[must_use]
+pub fn tray_reopen_arguments(app_id: &str) -> Option<&'static str> {
+    let name = std::path::Path::new(app_id).file_name()?.to_str()?;
+    // WeChat 4.x (Weixin.exe) handles a plain launch, and `--scene=desktop`
+    // (its desktop shortcut), as a new instance when its window is hidden to
+    // the tray. The scenes of its taskbar and Start menu shortcuts restore the
+    // running instance's window instead. Verified on Weixin 4.2.1.
+    name.eq_ignore_ascii_case("weixin.exe").then_some("--scene=taskbarpins")
+}
+
 #[cfg(test)]
 mod tests {
     use windows::{
@@ -138,6 +155,20 @@ mod tests {
         assert!(!keeps_app_open(&explorer));
         assert!(!keeps_app_open("shell:AppsFolder\\App_1!App"));
         assert!(keeps_app_open("c:\\apps\\weixin.exe"));
+    }
+
+    #[test]
+    fn weixin_is_asked_for_its_window_with_its_taskbar_scene() {
+        assert_eq!(
+            tray_reopen_arguments(r"c:\program files\tencent\weixin\weixin.exe"),
+            Some("--scene=taskbarpins")
+        );
+        assert_eq!(
+            tray_reopen_arguments(r"d:\apps\Weixin.EXE"),
+            Some("--scene=taskbarpins")
+        );
+        assert_eq!(tray_reopen_arguments(r"c:\apps\discord.exe"), None);
+        assert_eq!(tray_reopen_arguments(r"c:\apps\wechat.exe"), None);
     }
 
     #[test]

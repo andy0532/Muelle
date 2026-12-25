@@ -1027,7 +1027,22 @@ impl App {
         // A pinned app that only hid its window is still open and keeps its
         // dot. One that is not pinned leaves the dock, as when it closes: its
         // place is the notification area (issue #343).
-        let hidden = pinned_only(self.tracker.hidden_apps(), &self.roster);
+        let mut hidden = pinned_only(self.tracker.hidden_apps(), &self.roster);
+        // A pinned app whose process is alive with only hidden windows (for
+        // example one closed to the notification area before Muelle started)
+        // counts as running too, so its icon stays with its dot. An app
+        // bouncing open is left out, so its bounce ends when a window shows.
+        for app in self.roster.apps() {
+            let id = app.id;
+            let keep_running = tracker::is_program(&id)
+                && !self.windows.iter().any(|window| window.app_id == id)
+                && !self.bounces.get(&id).is_some_and(|bounce| bounce.launching)
+                && tracker::is_running(&id)
+                && self.roster.is_pinned(&id);
+            if keep_running && !hidden.contains(&id) {
+                hidden.push(id);
+            }
+        }
         let mut changed = refined
             | self.roster.sync_with_recent(
                 self.windows

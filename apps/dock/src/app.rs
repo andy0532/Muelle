@@ -527,6 +527,8 @@ fn window_of(id: &str) -> Option<isize> {
 /// messages back to the dock.
 pub(crate) enum Outside {
     Open(String),
+    /// Bring back an app running hidden in the notification area.
+    Reopen(String),
     /// Start, beside the dock icon it was opened from when there is one.
     OpenStart(Option<launcher::StartAnchor>),
     OpenRun,
