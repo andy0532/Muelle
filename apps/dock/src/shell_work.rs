@@ -347,10 +347,10 @@ fn start_helper(action: Action) -> Result<()> {
         // before running any code. Showing the hidden window from here is the
         // same last resort the helper uses after asking the app, and still
         // brings it back instead of reporting a failed click.
-        if let Action::Reopen { id } = &action {
-            if launcher::show_hidden_windows(id) {
-                return Ok(());
-            }
+        if let Action::Reopen { id } = &action
+            && launcher::show_hidden_windows(id)
+        {
+            return Ok(());
         }
         bail!("el auxiliar del shell terminó con {status}");
     }
