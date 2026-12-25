@@ -317,9 +317,67 @@ impl Gfx {
     }
 
     pub fn icon_brush(&self, icon: &IconImage, side: u32) -> Result<CompositionSurfaceBrush> {
-        self.draw(side, side, |dc| {
+        self.picture_brush(icon, side, side)
+    }
+
+    /// `image` smoothly resized to `width` x `height`.
+    pub fn picture_brush(
+        &self,
+        image: &IconImage,
+        width: u32,
+        height: u32,
+    ) -> Result<CompositionSurfaceBrush> {
+        self.draw(width, height, |dc| {
             let quality = D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC;
-            draw_image(dc, icon, side as f32, side as f32, quality)
+            draw_image(dc, image, width as f32, height as f32, quality)
+        })
+    }
+
+    /// A white ellipse that fills `width` x `height` and fades to nothing at
+    /// its rim, from `core` of the way out on.
+    pub fn soft_dot(&self, width: u32, height: u32, core: f32) -> Result<CompositionSurfaceBrush> {
+        let (width, height) = (width.max(1), height.max(1));
+        self.draw(width, height, |dc| {
+            let radius = Vector2 {
+                X: width as f32 / 2.0,
+                Y: height as f32 / 2.0,
+            };
+            let stop = |position, alpha| D2D1_GRADIENT_STOP {
+                position,
+                color: rgb(0.95, 0.98, 1.0, alpha),
+            };
+            let half = core + (1.0 - core) * 0.5;
+            // SAFETY: The brush lives for the duration of the drawing call.
+            unsafe {
+                let stops = dc.CreateGradientStopCollection(
+                    &[stop(core, 1.0), stop(half, 0.36), stop(1.0, 0.0)],
+                    D2D1_COLOR_SPACE_SRGB,
+                    D2D1_COLOR_SPACE_SRGB,
+                    D2D1_BUFFER_PRECISION_8BPC_UNORM,
+                    D2D1_EXTEND_MODE_CLAMP,
+                    D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED,
+                )?;
+                let brush = dc.CreateRadialGradientBrush(
+                    &windows::Win32::Graphics::Direct2D::D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
+                        center: radius,
+                        gradientOriginOffset: Vector2::default(),
+                        radiusX: radius.X,
+                        radiusY: radius.Y,
+                    },
+                    None,
+                    &stops,
+                )?;
+                dc.FillRectangle(
+                    &D2D_RECT_F {
+                        left: 0.0,
+                        top: 0.0,
+                        right: width as f32,
+                        bottom: height as f32,
+                    },
+                    &brush,
+                );
+            }
+            Ok(())
         })
     }
 

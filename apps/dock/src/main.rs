@@ -37,6 +37,7 @@ mod folder_stack_view;
 mod gfx;
 mod group_view;
 mod guard;
+mod holiday;
 mod mascot;
 mod media;
 mod menu;

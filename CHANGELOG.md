@@ -55,6 +55,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   Dock, starts 25 or 50 minutes. The time left shows in the menu bar, or in a
   Dock card without one, and the mascot works at its laptop meanwhile. When
   the time is up it celebrates and a break of 5 or 10 minutes starts.
+- The genie no longer makes VALORANT and other games crash as they close. The
+  previous fix had its helper refuse to stay in a game, but the anti-cheat
+  crashed the game while Windows was still loading it. Muelle now gives it
+  only to the apps shown in the Dock, one by one, and never to a game
+  installed by a launcher (#306).
+- For the holidays, the Dock wears a Santa hat. Beside it snow falls, and there
+  is frost and cold mist on the glass.
 
 ### Español
 
@@ -108,6 +115,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   superior, o en una tarjeta del Dock si no la usas, y la mascota trabaja
   mientras tanto con su portátil. Al terminar lo celebra y empieza un descanso
   de 5 o 10 minutos.
+- El genio ya no hace que VALORANT y otros juegos fallen al cerrarse. Con la
+  corrección anterior, su ayudante se negaba a quedarse en un juego, pero el
+  antitrampas lo hacía fallar mientras Windows aún lo cargaba. Ahora Muelle se
+  lo da solo a las aplicaciones que salen en el Dock, una a una, y nunca a un
+  juego instalado por un lanzador (#306).
+- Por las fiestas, el Dock lleva un gorro de Papá Noel. A su lado cae nieve, y
+  el cristal tiene escarcha y vaho frío.
 
 ## [0.1.50]
 

@@ -438,10 +438,10 @@ impl App {
     pub(super) fn calm_windows(&mut self) {
         if !self.config.genie || !animations_enabled() {
             stand_in::release();
-            crate::minimize_hook::set_enabled(false);
+            crate::minimize_hook::stop();
             return;
         }
-        crate::minimize_hook::set_enabled(true);
+        crate::minimize_hook::follow(self.windows.iter().map(|window| window.hwnd));
         self.schedule_stand_in();
         let windows = &self.windows;
         self.calmed
