@@ -84,6 +84,15 @@ pub fn reopen(id: &str) -> Result<(), LaunchError> {
     outcome
 }
 
+/// Shows the hidden main windows of `id` directly, as the last resort of
+/// [`reopen`], for when the dock could not even start its shell helper: some
+/// security suites refuse that child process too, and it dies before running
+/// any code. `true` when one of the windows came back visible.
+pub fn show_hidden_windows(id: &str) -> bool {
+    let hidden = crate::tracker::hidden_main_windows(id);
+    !hidden.is_empty() && bring_hidden_windows_back(&hidden)
+}
+
 /// How long the running app may take to show its window after being asked:
 /// it starts, hands its request over and the running instance answers.
 const REOPEN_WAIT: Duration = Duration::from_millis(2_500);
