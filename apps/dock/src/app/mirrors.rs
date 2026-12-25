@@ -11,7 +11,7 @@ use muelle_core::{
     spring::Spring,
 };
 use muelle_shell::{
-    appbar::{AppBar, Edge},
+    appbar::AppBar,
     launcher,
     system::{self, Monitor},
     tracker,
@@ -100,7 +100,7 @@ impl DockMirror {
         !self.fullscreen && !shimmer::spring_away(self.slide.value)
     }
 
-    fn create(gfx: &crate::gfx::Gfx, screen: RECT, slide_omega: f32) -> Result<Self> {
+    fn create(gfx: &crate::gfx::Gfx, screen: RECT, slide_omega: f32, hides: bool) -> Result<Self> {
         let (visual, input) = unsafe {
             let instance = GetModuleHandleW(None)?;
             RegisterClassW(&WNDCLASSW {
@@ -161,7 +161,7 @@ impl DockMirror {
             target,
             appbar,
             stage: None,
-            fullscreen: tracker::foreground_is_fullscreen(screen),
+            fullscreen: hides && tracker::foreground_is_fullscreen(screen),
             hovering: false,
             cursor: 0.0,
             amount: Spring::at(0.0, HOVER_OMEGA),
@@ -283,6 +283,7 @@ impl App {
                     &self.gfx,
                     monitor.screen,
                     self.config.dock_auto_hide_speed.omega(),
+                    self.config.hides_automatically(),
                 )
             {
                 self.dock_mirrors.push(mirror);
@@ -376,11 +377,6 @@ impl App {
             margin,
         );
         let frame = DockFrame::new(edge, (dock_x, dock_y), dock.height);
-        let strip = if self.config.hides_automatically() {
-            0
-        } else {
-            (dock.height + margin + px(key.window_gap as f32)) as i32
-        };
         let (box_width, box_height) = if edge.is_vertical() {
             (dock.height, dock.width)
         } else {
@@ -539,21 +535,13 @@ impl App {
         }
         mirror.target.SetRoot(&stage.scene.root)?;
         mirror.stage = Some(stage);
-        mirror.fullscreen = tracker::foreground_is_fullscreen(screen);
+        // Only an automatically hidden dock steps out of a full-screen app's
+        // way; an always-visible one stays on top of it.
+        mirror.fullscreen =
+            self.config.hides_automatically() && tracker::foreground_is_fullscreen(screen);
         mirror.place_windows()?;
         mirror.render()?;
         self.sync_mirror_cards();
-        let mirror = &mut self.dock_mirrors[index];
-        if self.edge_free
-            && let Some(appbar) = &mut mirror.appbar
-        {
-            let side = match edge {
-                DockEdge::Bottom => Edge::Bottom,
-                DockEdge::Left => Edge::Left,
-                DockEdge::Right => Edge::Right,
-            };
-            appbar.reserve(side, screen, strip);
-        }
         Ok(())
     }
 
@@ -610,12 +598,14 @@ impl App {
 
     pub(super) fn update_dock_mirrors_fullscreen(&mut self) -> Result<bool> {
         let mut any_full = false;
+        let hides = self.config.hides_automatically();
         for mirror in &mut self.dock_mirrors {
             let full = tracker::foreground_is_fullscreen(mirror.screen);
             any_full |= full;
-            if mirror.fullscreen != full {
-                mirror.fullscreen = full;
-                if full {
+            let hidden = hides && full;
+            if mirror.fullscreen != hidden {
+                mirror.fullscreen = hidden;
+                if hidden {
                     mirror.hovering = false;
                     mirror.amount.target = 0.0;
                 }
