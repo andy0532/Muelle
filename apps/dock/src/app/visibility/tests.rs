@@ -145,6 +145,7 @@ impl Fixture {
             hovered: None,
             preview_candidate: None,
             preview: None,
+            jump_lists: crate::jump_lists::JumpLists::default(),
             group_view: None,
             group_was_open: None,
             folder_stack: None,

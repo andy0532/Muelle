@@ -555,6 +555,19 @@ impl App {
         })))
     }
 
+    /// Reads the jump list of the app under the pointer ahead of its menu.
+    pub(super) fn aim_jump_list(&self) {
+        let app = self
+            .hovered
+            .and_then(|index| self.entries.get(index))
+            .filter(|entry| entry.role == Role::App && self.config.jump_lists)
+            .and_then(|entry| entry.id.as_deref());
+        match app {
+            Some(id) => self.jump_lists.prepare(id, || self.windows_of(id)),
+            None => self.jump_lists.forget_wanted(),
+        }
+    }
+
     /// The menu of a dock item, the app's prepared End Task and what its jump
     /// list entries open (see `CMD_JUMP`).
     pub(super) fn entry_menu(
@@ -588,7 +601,7 @@ impl App {
             Role::App => {
                 // The app's jump list first, as on the taskbar.
                 let groups = if self.config.jump_lists {
-                    jumplist::for_dock_item(id, windows)
+                    self.jump_lists.get(id, windows)
                 } else {
                     Vec::new()
                 };

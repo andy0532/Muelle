@@ -1044,6 +1044,7 @@ pub(crate) struct App {
     hovered: Option<usize>,
     preview_candidate: Option<String>,
     preview: Option<MultiWindowView>,
+    jump_lists: crate::jump_lists::JumpLists,
     /// A group's apps, unfolded above it after a click.
     group_view: Option<GroupView>,
     /// The group whose view a press on the dock closed: releasing on that

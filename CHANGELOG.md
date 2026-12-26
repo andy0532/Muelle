@@ -28,6 +28,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 - An app's right-click menu in Launchpad now looks and works like Start's: with
   icons and in sections. It can also move a pinned app to the front, left or
   right, and pin an app to the Dock or unpin it.
+- An app's right-click menu in the Dock opens sooner, and the Dock no longer
+  waits for Windows to list the app's recent files: if it takes too long, the
+  menu opens without them.
 
 ### Español
 
@@ -51,6 +54,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   funciona como él: con iconos y por secciones. También permite mover una app
   anclada al principio, a la izquierda o a la derecha, y anclar una app al Dock
   o desanclarla.
+- El menú de clic derecho de una app del Dock se abre antes, y el Dock ya no
+  espera a que Windows entregue la lista de archivos recientes de la app: si
+  tarda demasiado, el menú se abre sin ella.
 
 ## [0.1.52]
 
